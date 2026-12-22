@@ -98,7 +98,7 @@ Each matrix was analysed three times (seeds 1, 2 and 3) with the app's **Standar
 | Matrices finished within 30 s (slowest seed) | 21 (one core) | 21 (two cores) |
 | Longest search | 600 s, the limit | 190 s |
 
-Implied weights (k = 12): the run with the final stopping rule is still in progress.
+Implied weights (k = 12) were run on some of the harder matrices only. With the final stopping rule, two seeds agree on the best fit and on the strict consensus of all 4 matrices tried (Wortley2006, Sun2018, Capa2011, Conrad2008), in 17 to 171 s; one more run took longer because it was paused. An earlier build of this version, with a weaker stopping rule, also gave the same result from two seeds on 6 others (Aguado2009, Geisler2001, Dikow2009, Zhu2013, Giles2015, Zanol2014), in up to 428 s; these have not been repeated with the final rule.
 
 Standard effort did much less in 0.2.0: 10 to 50 replicates of 10 rounds, against 100 or more of 20 rounds, plus the mixing, in 0.3.0.
 
