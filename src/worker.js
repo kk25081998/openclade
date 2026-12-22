@@ -4,10 +4,11 @@
  *   {cmd:'rep', index, seed, ratchetIter, collapse, timeLeft}       one independent search replicate
  *   {cmd:'fuse', trees, timeLeft}                                   exchange clades between trees
  *   {cmd:'mix', id, from, to, best, pool?, seed, collapse, timeLeft}  search from mixtures of replicate trees
+ *   {cmd:'certify', tree, timeLeft}                                every TBR move of the best tree, none skipped
  *   {cmd:'expand', ids, epoch, trees, best, collapse, timeLeft}     equally good trees one TBR move away
  *   {cmd:'resample', indices, method, seed, timeLeft}
  *   {cmd:'bremer', clades, indices, known, startTrees, reps, ratchetIter, seed, timeLeft}
- * Messages out: rep, fused, mixed, expanded, snap, sprogress, support, bprogress, bremer, error.
+ * Messages out: rep, fused, mixed, certified, expanded, snap, sprogress, support, bprogress, bremer, error.
  * Trees travel in compact form (kernel.js encodeTree). License: GPL-3.0-or-later */
 (function (root) {
   'use strict';
@@ -60,13 +61,21 @@
           for (let j = 0; j < 8; j++) { ker.load(K.decode(n, donors[rng.int(donors.length)])); x.fuseAdd(); }
           ker.load(K.decode(n, starts[rng.int(starts.length)]));
           x.fuse();
-          let s = kind === 2 ? x.improve(4, -1) : x.improve(kind === 1 ? 10 : 4, target);
-          if (kind === 2 && s > target) s = x.improve(4, target);
+          const few = n > 100 ? 1 : 4, many = n > 100 ? 3 : 10; // above 100 taxa each round is itself many regional searches
+          let s = kind === 2 ? x.improve(few, -1) : x.improve(kind === 1 ? many : few, target);
+          if (kind === 2 && s > target) s = x.improve(few, target);
           if (s < msg.best - data.tieTol) s = x.climb(1);
           cut = !!x.aborted();
           if (!cut) results.push({ score: s, key: ker.key(msg.collapse), tree: ker.code() });
         }
         post({ type: 'mixed', results, timedOut: cut });
+      } else if (msg.cmd === 'certify') {
+        // the searches skip rearrangements that are very unlikely to be better; here none is skipped
+        ker.load(K.decode(n, msg.tree)); x.setSlack(-1, 4 * ker.step);
+        x.seed(msg.seed, 0, 7);
+        const s = x.climb(1), cut = !!x.aborted();
+        x.setSlack(2 * ker.step, 4 * ker.step);
+        post({ type: 'certified', score: s, key: ker.key(msg.collapse), tree: ker.code(), timedOut: cut });
       } else if (msg.cmd === 'expand') {
         // The set of trees already seen by this worker is kept between calls: a tree it leaves out was
         // reported for an earlier tree of the same epoch, so merging in order of id gives the same result.

@@ -205,7 +205,7 @@ static double naBase(const int *t) {
  * through node p (p is the root when s was all of the tree but tip 0; then g < 0). Visits only the nodes
  * on the paths from the changed places to the root, and below them only as far as something changes.
  * p1, pu, p2, pa point at each node's rows, which are those of bT except during a call. */
-static unsigned char *sd, *c1, *cu, *c2, *onC; static const V **p1, **pu, **p2, **pa;
+static unsigned char *sd, *c1, *cu, *c2, *onC, *onP; static const V **p1, **pu, **p2, **pa;
 static int *chn, *ordV;
 static void naRows(void) { for (int v = 0; v < m; v++) { p1[v] = KROW(bD1, v); pu[v] = KROW(bU1, v); p2[v] = KROW(bD2, v); pa[v] = BROW(bAC, v); } }
 static inline void upNode(const int *t, int v, int pch) {
@@ -331,6 +331,29 @@ static inline void regraft(Tree t, int p, int s, int e) {
   int g = P(t, e); if (L(t, g) == e) L(t, g) = p; else R(t, g) = p;
   P(t, p) = g; L(t, p) = s; R(t, p) = e; P(t, s) = p; P(t, e) = p;
 }
+/* Regions. With regOn, rearrangements are confined to a connected set of branches: only its nodes are
+ * clipped, rerooted on or joined to (reg = 1); reg = 2 marks their other ancestors. Everything
+ * hanging off the region moves as a unit, and scores are those of the whole tree. */
+static unsigned char *reg; static int regOn, regN, *regV;
+#define IN(v) (!regOn || reg[v])
+#define HIT(v) (!regOn || reg[v] == 1)
+static void regAnc(const int *t) { /* the ancestors have to be marked again after every change of the tree */
+  for (int v = 0; v < m; v++) if (reg[v] == 2) reg[v] = 0;
+  for (int i = 0; i < regN; i++) for (int v = P(t, regV[i]); v >= 0 && !reg[v]; v = P(t, v)) reg[v] = 2;
+}
+static void regGrow(const int *t, int size) { /* grows from a random branch, one random neighbour at a time */
+  int root = ROOT(t), f = 0, v; memset(reg, 0, (size_t)m); regN = 0;
+  do v = ri(m); while (v == root || v == 0);
+  stk[f++] = v; reg[v] = 1;
+  while (f && regN < size) {
+    int i = ri(f), x = stk[i]; stk[i] = stk[--f]; regV[regN++] = x;
+    int nb3[3] = { P(t, x), x >= n ? L(t, x) : -1, x >= n ? R(t, x) : -1 };
+    if (nb3[0] == root) nb3[0] = -1;
+    for (int h = 0; h < 3; h++) if (nb3[h] > 0 && !reg[nb3[h]]) { reg[nb3[h]] = 1; stk[f++] = nb3[h]; }
+  }
+  while (f) reg[stk[--f]] = 0; /* seen but not taken in */
+  regOn = 1; regAnc(t);
+}
 typedef struct { double lb; int q, e; } Cand;
 static Cand *cand, *candTmp; static int candCap;
 static void sortCand(int k) {
@@ -430,26 +453,33 @@ static double clip(int s, double cur, int tbr, int mode, int *moved) {
 
   /* edge sets of the main tree */
   if (!whole) {
-    int c = order(cT, root, preB);
     /* mark path rows: a node is on the path if it is an ancestor of sib */
-    for (int i = 0; i < c; i++) sizA[preB[i]] = 0;
-    for (int v = P(cT, sib); v >= 0; v = P(cT, v)) sizA[v] = 1;
-    for (int i = 1; i < c; i++) {
-      int v = preB[i], pp = P(cT, v), sb = L(cT, pp) == v ? R(cT, pp) : L(cT, pp);
-      const V *ds = sizA[sb] ? ROW(ND, sb) : ROW(D, sb), *dv = sizA[v] ? ROW(ND, v) : ROW(D, v);
+    for (int v = P(cT, sib); v >= 0; v = P(cT, v)) onP[v] = 1;
+    int z = 0; stk[z++] = root;
+    while (z) {
+      int v = stk[--z];
+      if (v >= n) { int l = L(cT, v), r = R(cT, v); if (IN(l)) stk[z++] = l; if (IN(r)) stk[z++] = r; }
+      if (v == root) continue;
+      int pp = P(cT, v), sb = L(cT, pp) == v ? R(cT, pp) : L(cT, pp);
+      const V *ds = onP[sb] ? ROW(ND, sb) : ROW(D, sb), *dv = onP[v] ? ROW(ND, v) : ROW(D, v);
       if (pp == root) memcpy(ROW(U, v), ds, sizeof(V) * (size_t)rowLen); else fitQ(ROW(U, v), ds, ROW(U, pp));
-      if (v == 0) continue;
+      if (v == 0 || !HIT(v)) continue;
       fitQ(ROW(X, v), dv, ROW(U, v)); eM[ne++] = v;
     }
+    for (int v = P(cT, sib); v >= 0; v = P(cT, v)) onP[v] = 0;
   } else { memcpy(ROW(X, 0), ROW(D, 0), sizeof(V) * (size_t)rowLen); eM[ne++] = 0; }
   /* and of the clipped subtree */
   memcpy(XS, ROW(D, s), sizeof(V) * (size_t)rowLen); eS[nq++] = s;
   if (tbr && s >= n) {
-    int c = order(t, s, preB);
-    for (int i = 1; i < c; i++) {
-      int v = preB[i], pp = P(t, v), sb = L(t, pp) == v ? R(t, pp) : L(t, pp);
+    int z = 0; stk[z++] = s;
+    while (z) {
+      int v = stk[--z];
+      if (v >= n) { int l = L(t, v), r = R(t, v); if (IN(l)) stk[z++] = l; if (IN(r)) stk[z++] = r; }
+      if (v == s) continue;
+      int pp = P(t, v), sb = L(t, pp) == v ? R(t, pp) : L(t, pp);
       if (pp == s) { memcpy(ROW(U, v), ROW(D, sb), sizeof(V) * (size_t)rowLen); continue; }
-      fitQ(ROW(U, v), ROW(D, sb), ROW(U, pp)); fitQ(ROW(X, v), ROW(D, v), ROW(U, v)); eS[nq++] = v;
+      fitQ(ROW(U, v), ROW(D, sb), ROW(U, pp));
+      if (HIT(v)) { fitQ(ROW(X, v), ROW(D, v), ROW(U, v)); eS[nq++] = v; }
     }
   }
   double lbMax = lim;
@@ -545,8 +575,12 @@ static double clip(int s, double cur, int tbr, int mode, int *moved) {
 }
 
 /* ---- searches ---- */
-static void take(void) { copyTree(T, bestT); changed(); }
-static int nodeList(int *a) { int k = 0, root = ROOT(T); for (int v = 1; v < m; v++) if (v != root) a[k++] = v; return k; }
+static void take(void) { copyTree(T, bestT); changed(); if (regOn) regAnc(T); }
+static int nodeList(int *a) {
+  if (regOn) { memcpy(a, regV, sizeof(int) * (size_t)regN); return regN; }
+  int k = 0, root = ROOT(T); for (int v = 1; v < m; v++) if (v != root) a[k++] = v;
+  return k;
+}
 /* hill-climb of T to a local optimum: the best rearrangement of each clip, clips in random order */
 static double climbT(double cur, int tbr) {
   int k = nodeList(perm), since = 0, mv;
@@ -834,7 +868,26 @@ EXPORT(fuse) double fuseRun(void) {
 /* ---- one independent replicate ---- */
 static Tree repT;
 /* Ratchet and drift, in turn, from the current tree. Stops early once a tree of cost `target` or less is found. */
+/* Above 100 taxa each round works on many random regions in turn instead of the whole tree, like the
+ * sectorial searches of Goloboff (1999), but with exact scores of the whole tree. A round of the
+ * whole tree costs about n^2 to n^3, a region of fixed size nearly the same whatever the tree. */
+static int regSize = 0, regRounds = 0; /* 0 = whole tree */
+EXPORT(setRegion) void setRegion(int size, int rounds) { regSize = size; regRounds = rounds; }
+static double regional(double cur, int rounds, double target) {
+  for (int i = 0; i < rounds && !abortFlag && cur > target; i++) {
+    copyTree(repT, T); regGrow(T, regSize);
+    if (i & 1) driftT(cur, regSize / 8 > 4 ? regSize / 8 : 4); else perturbT(0);
+    if (abortFlag) { regOn = 0; copyTree(T, repT); changed(); break; }
+    double s = scoreTree(T); changed(); regAnc(T); s = climbS(s, 1); regOn = 0;
+    if (s <= cur) cur = s; else { copyTree(T, repT); changed(); }
+  }
+  return cur;
+}
 static double improveT(double cur, int iters, int driftOn, int tbrPert, double target) {
+  if (regSize && n > regSize) {
+    for (int i = 0; i < iters && !abortFlag && cur > target; i++) { cur = regional(cur, regRounds, target); if (!abortFlag && i % 5 == 4) cur = climbS(cur, 1); }
+    return cur;
+  }
   int moves = n / 4 > 8 ? n / 4 : 8;
   for (int i = 0; i < iters && !abortFlag && cur > target; i++) {
     copyTree(repT, T);
@@ -945,9 +998,9 @@ EXPORT(init) void init(const int *hdr, const int *cols, const int *tips, const d
   bD1 = NEWV(m * kr); bU1 = NEWV(m * kr); bD2 = NEWV(m * kr); nD1 = NEWV(m * kr); nU1 = NEWV(m * kr); nD2 = NEWV(m * kr); FK = NEWV(m * kr);
   bAC = NEWV(m * k1); nAC = NEWV(m * k1); bSt = NEWV(m * k1); nSt = NEWV(m * k1);
   for (int t = 0; t < n; t++) { memcpy(ROW(D, t), tipS + (size_t)t * rl, sizeof(V) * (size_t)rl); memcpy(KROW(bD1, t), tipK + (size_t)t * kr, sizeof(V) * (size_t)kr); }
-  stk = NEWI(2 * m); preA = NEWI(m); preB = NEWI(m); preC = NEWI(m); eM = NEWI(m); eS = NEWI(m); perm = NEWI(m); ordA = NEWI(n); edgeC = NEWD(m); idStk = NEWI(m);
+  stk = NEWI(4 * m); preA = NEWI(m); preB = NEWI(m); preC = NEWI(m); eM = NEWI(m); eS = NEWI(m); perm = NEWI(m); ordA = NEWI(n); edgeC = NEWD(m); idStk = NEWI(m);
   cntA = NEWI(m); sizA = NEWI(m); szA = NEWI(m); szB = NEWI(m); present = (unsigned char *)NEWI(n); supA = (unsigned char *)NEWI(m);
-  sd = (unsigned char *)NEWI(m); c1 = (unsigned char *)NEWI(m); cu = (unsigned char *)NEWI(m); c2 = (unsigned char *)NEWI(m); onC = (unsigned char *)NEWI(m);
+  sd = (unsigned char *)NEWI(m); c1 = (unsigned char *)NEWI(m); cu = (unsigned char *)NEWI(m); c2 = (unsigned char *)NEWI(m); onC = (unsigned char *)NEWI(m); onP = (unsigned char *)NEWI(m); reg = (unsigned char *)NEWI(m); regV = NEWI(m);
   chn = NEWI(m); ordV = NEWI(m);
   p1 = (const V **)NEWD(m); pu = (const V **)NEWD(m); p2 = (const V **)NEWD(m); pa = (const V **)NEWD(m); naRows();
   gCnt = NEWI(ng + 1); gBase = NEWI(ng + 1); gBaseNA = NEWI(ng + 1); gTmp = NEWI(ng + 1); gDelta = NEWI(ng + 1); gMark = NEWI(ng + 1); gTouch = NEWI(4 * ng + 4); jw = NEWD(ng + 1); gE0 = NEWD(ng + 1);
@@ -956,5 +1009,6 @@ EXPORT(init) void init(const int *hdr, const int *cols, const int *tips, const d
   for (int t = 0; t < n; t++) zob[t] = mix64(0x9E3779B97F4A7C15ULL * (u64)(t + 1));
   chMult = NEWD(nChar + 1); multNow = NEWD(nc + 1);
   outRec = 3 + 2 * (n - 1);
+  if (n > 100) { regSize = 100; regRounds = n / 8; } else regSize = 0;
   setWeights(0);
 }

@@ -14,6 +14,8 @@
  *      `mix`, and at least half of all of them) brought no tree that was not known.
  *   5. If the best score has been found by fewer than `hits` independent replicates, more
  *      replicates run until it has, and then the mixing is repeated with all of them.
+ *   6. Last, every TBR rearrangement of the best tree is tried once with its exact score (the
+ *      searches skip those that are very unlikely to be better).
  * Workers compute ahead, but nothing is used out of order, so the result is the same on one core
  * or sixteen, and on a slow or a fast computer. Only the time limit (or the user) can cut a
  * search short, and the result then says so.
@@ -57,6 +59,7 @@
     let best = Infinity, hits = 0, islands = 0, seenBest = Infinity;
     const extras = [];               // better trees that did not come from a replicate; they join the mixing
     let mix = null, mixedAt = -1, mixCapped = false; // current mixing stage; number of replicates in the last finished one
+    let certified = -1, certifying = -1; // epoch in which every TBR rearrangement of the best tree has been tried
     let rounds = 0, met = [];        // mixing rounds judged in all; their trees (for Bremer support)
     let epoch = 0, pool = new Set(), trees = [], expNext = 0, expMerged = 0, expBuf = [], full = false;
     let evaluations = 0, cut = false, busy = 0, batch = 1, mixBatch = 1;
@@ -109,7 +112,8 @@
           mix.buf[mix.judged++] = null; rounds++; met.push(r);
           if (r.score < best - tol) { newBest(r.score, r.key, r.tree); extras.push(r); }
           else if (r.score <= best + tol && add(r.key, r.tree)) { islands++; mix.last = mix.judged; }
-        } else { finish(false); return; }
+        } else if (certified !== epoch) return; // the pump starts it
+        else { finish(false); return; }
       }
     }
 
@@ -176,6 +180,16 @@
           return;
         }
         if (judged >= opts.minReps) { idle.push(w); return; } // the last rounds are being worked on elsewhere
+      }
+      if (fuseState === 2 && judged >= opts.minReps && !collecting() && !mixDue() && enough() && certified !== epoch) {
+        if (certifying === epoch) { idle.push(w); return; }
+        const ep = certifying = epoch;
+        send({ cmd: 'certify', tree: trees[0] }, (m) => {
+          if (ep !== epoch || m.timedOut) return;
+          if (m.score < best - tol) { newBest(m.score, m.key, m.tree); extras.push({ score: m.score, tree: m.tree }); if (best < seenBest) seenBest = best; }
+          else certified = epoch;
+        });
+        return;
       }
       // replicates, a limited number ahead of the one being judged
       const ahead = Math.max(opts.minReps, judged) + 2 * W + (judged >> 3);

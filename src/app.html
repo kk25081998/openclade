@@ -539,6 +539,8 @@ const INTENSITY = {
   standard: { hits: 10, mix: 300, minReps: 100, maxReps: 5000, ratchetIter: 20, bremer: { reps: 2, ratchetIter: 10 }, use: 'Good for most matrices.' },
   thorough: { hits: 30, mix: 2000, minReps: 500, maxReps: 20000, ratchetIter: 30, bremer: { reps: 3, ratchetIter: 30 }, use: 'For a paper.' },
 };
+// Large trees need fewer replicates: each one does much more work
+const minRepsFor = (it, ntax) => (ntax > 150 ? Math.max(2 * it.hits, Math.round(it.minReps * 150 / ntax)) : it.minReps);
 const MAX_LISTED = 1000; // trees offered one by one in the tree menu; exports always hold all of them
 const GAP_HINTS = {
   inapplicable: 'Use when “–” means the character does not apply, such as tail colour in an animal without a tail. Brazeau, Guillerme & Smith (2019) algorithm.',
@@ -709,7 +711,7 @@ $('outgroup').addEventListener('change', fillOutgroupMore);
 function updateHints() {
   $('gapHint').textContent = GAP_HINTS[radio('gap')];
   const it = INTENSITY[radio('int')];
-  $('intHint').textContent = `${it.use} Runs at least ${it.minReps} replicates and goes on until ${it.hits} of them have found the best tree length. Then it combines their trees until ${it.mix.toLocaleString('en-US')} tries in a row bring no new tree.`;
+  $('intHint').textContent = `${it.use} Runs at least ${minRepsFor(it, state.mx ? state.mx.taxa.length : 0)} replicates and goes on until ${it.hits} of them have found the best tree length. Then it combines their trees until ${it.mix.toLocaleString('en-US')} tries in a row bring no new tree.`;
   const wt = radio('wt');
   $('kRow').hidden = wt !== 'implied';
   $('wtHint').textContent = WT_HINTS[wt];
@@ -777,7 +779,7 @@ function prepare() {
   const intensity = radio('int'), it = INTENSITY[intensity], implied = radio('wt') === 'implied';
   const settings = {
     gapMode: radio('gap'), weighting: implied ? 'implied' : 'equal', concavity: implied ? clamp(+$('concavity').value || 12, 0.1, 1000) : null,
-    intensity, hits: it.hits, mix: it.mix, minReps: it.minReps, maxReps: it.maxReps, ratchetIter: it.ratchetIter,
+    intensity, hits: it.hits, mix: it.mix, minReps: minRepsFor(it, mx.taxa.length), maxReps: it.maxReps, ratchetIter: it.ratchetIter,
     maxTrees: clamp(Math.floor(+$('maxTrees').value) || 25000, 1, 100000), timeLimit: clamp(+$('timeLimit').value || 900, 5, 36000) * 1000,
     seed: Math.max(1, Math.floor(+$('seed').value || 1)),
     cores: clamp(Math.floor(+$('cores').value || 1), 1, 16),
@@ -1860,7 +1862,7 @@ function buildMethods() {
     parts.push(s.outgroupTaxa.length > 1 ? `Trees were rooted on the outgroup (${andList(s.outgroupTaxa)})${s.ingroupMono ? ', and the ingroup was constrained to be monophyletic' : ''}.` : `Trees were rooted on ${s.outgroup}.`);
     const nCon = s.nPos + s.nNeg;
     if (nCon) parts.push(`The search was subject to ${plural(nCon, 'topological constraint')}${s.nPos ? ` (${plural(s.nPos, 'group')} required to be monophyletic${s.nNeg ? `, ${s.nNeg} required not to be` : ''})` : ` (${plural(s.nNeg, 'group')} required not to be monophyletic)`}.`);
-    parts.push(`Heuristic searches consisted of independent replicates, each a random addition sequence followed by TBR branch swapping and ${s.ratchetIter} rounds alternating the parsimony ratchet (Nixon, 1999) and tree drifting (Goloboff, 1999). The results of the first ${s.minReps} replicates were combined by tree fusing (Goloboff, 1999), and TBR swapping was applied to all optimal trees to collect equally parsimonious topologies (up to ${s.maxTrees} trees). Replicates were added until the best ${d.iw ? 'fit' : 'length'} had been found independently at least ${s.hits} times (minimum ${s.minReps}, maximum ${s.maxReps} replicates; random seed ${s.seed}); ${run.hits != null ? `it was found in ${run.hits} of the ${run.reps} replicates used` : 'the search was stopped by hand'}. To find further islands of optimal trees, trees from random replicates, optimal or not, were then combined by tree fusing and searched again with up to 10 rounds of ratchet and drifting${run.rounds ? ` (${run.rounds} times)` : ''}, until at least ${s.mix} consecutive attempts, and at least half of all attempts, had yielded no new optimal tree.`);
+    parts.push(`Heuristic searches consisted of independent replicates, each a random addition sequence followed by TBR branch swapping and ${s.ratchetIter} rounds alternating the parsimony ratchet (Nixon, 1999) and tree drifting (Goloboff, 1999)${run.mx.taxa.length > 100 ? `, each round confined in turn to ${Math.floor(run.mx.taxa.length / 8)} random sets of 100 neighbouring branches (comparable to the sectorial searches of Goloboff, 1999) and scored on the whole tree` : ''}. The results of the first ${s.minReps} replicates were combined by tree fusing (Goloboff, 1999), and TBR swapping was applied to all optimal trees to collect equally parsimonious topologies (up to ${s.maxTrees} trees). Replicates were added until the best ${d.iw ? 'fit' : 'length'} had been found independently at least ${s.hits} times (minimum ${s.minReps}, maximum ${s.maxReps} replicates; random seed ${s.seed}); ${run.hits != null ? `it was found in ${run.hits} of the ${run.reps} replicates used` : 'the search was stopped by hand'}. To find further islands of optimal trees, trees from random replicates, optimal or not, were then combined by tree fusing and searched again with up to 10 rounds of ratchet and drifting${run.rounds ? ` (${run.rounds} times)` : ''}, until at least ${s.mix} consecutive attempts, and at least half of all attempts, had yielded no new optimal tree.`);
     parts.push(`The analysis recovered ${run.trees.length}${run.trees.length >= s.maxTrees ? ' or more' : ''} most parsimonious tree${run.trees.length === 1 ? '' : 's'}${s.collapse ? ' (trees identical once branches without support were collapsed, rule 1 of TNT, counted once)' : ''} ${d.iw ? `with a fit of ${fmtScore(run)} (${Number.isInteger(run.length) ? run.length : run.length.toFixed(2)} steps)` : `of length ${fmtScore(run)} steps`} (consistency index ${run.ci.toFixed(3)}, retention index ${run.ri.toFixed(3)}, calculated over characters without inapplicable-algorithm scoring)${run.col.length !== run.trees.length ? `; ${run.col.length} distinct tree${run.col.length === 1 ? ' remains' : 's remain'} when branches with a minimum length of zero are collapsed` : ''}.`);
     if (run.support) parts.push(`Clade support was assessed with ${run.support.replicates} ${run.support.method} replicates${run.support.method === 'jackknife' ? ' (character deletion probability e⁻¹ ≈ 0.37)' : ''}, each analysed with a random addition sequence followed by TBR branch swapping.`);
     if (run.bremer) parts.push(`Bremer support (Bremer, 1994) was estimated for each clade of the strict consensus by searching, under a converse constraint, for the best tree lacking that clade (${INTENSITY[s.intensity].bremer.reps} starting point${INTENSITY[s.intensity].bremer.reps === 1 ? '' : 's'} per clade, the first being the best neighbour of an optimal tree); values are upper bounds, as the searches are heuristic.`);
