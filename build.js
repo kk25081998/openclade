@@ -13,6 +13,8 @@ let html = fs.readFileSync('src/app.html', 'utf8').split('{{VERSION}}').join(VER
 const safe = (s) => s.replace(/<\/script/gi, '<\\/script');
 html = html.split('{{PARSER}}').join(safe(fs.readFileSync('src/parser.js', 'utf8')))
   .split('{{ENGINE}}').join(safe(fs.readFileSync('src/engine.js', 'utf8')))
+  .split('{{WASM}}').join(safe(fs.readFileSync('src/kernel.wasm.js', 'utf8')))
+  .split('{{KERNEL}}').join(safe(fs.readFileSync('src/kernel.js', 'utf8')))
   .split('{{WORKER}}').join(safe(fs.readFileSync('src/worker.js', 'utf8')))
   .split('{{PARALLEL}}').join(safe(fs.readFileSync('src/parallel.js', 'utf8')))
   .split('{{SAMPLES}}').join(JSON.stringify(samples).replace(/</g, '\\u003c'));

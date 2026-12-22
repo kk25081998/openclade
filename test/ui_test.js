@@ -18,14 +18,14 @@ const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true
         this.terminated = false;
         const blob = blobs.get(url);
         const src = blob.__text;
-        const self = { addEventListener() {}, postMessage: (m) => { if (!this.terminated) setTimeout(() => this.onmessage && this.onmessage({ data: JSON.parse(JSON.stringify(m)) }), 0); } };
+        const self = { addEventListener() {}, postMessage: (m) => { if (!this.terminated) setTimeout(() => this.onmessage && this.onmessage({ data: structuredClone(m) }), 0); } };
         self.self = self;
-        const ctx = vm.createContext({ self, globalThis: self, Date, Math, JSON, Map, Set, Int32Array, Uint32Array, Uint8Array, Float64Array, Array, Object, Number, String, Error, setTimeout, console });
+        const ctx = vm.createContext({ self, globalThis: self, Date, Math, JSON, Map, Set, Int32Array, Uint32Array, Uint8Array, Float64Array, Array, Object, Number, String, Error, setTimeout, console, WebAssembly, atob });
         ctx.self = self;
         vm.runInContext(src, ctx);
         this.self = self;
       }
-      postMessage(m) { setTimeout(() => { try { this.self.onmessage({ data: JSON.parse(JSON.stringify(m)) }); } catch (e) { console.log('worker error', e); this.onerror && this.onerror(e); } }, 0); }
+      postMessage(m) { setTimeout(() => { try { this.self.onmessage({ data: structuredClone(m) }); } catch (e) { console.log('worker error', e); this.onerror && this.onerror(e); } }, 0); }
       terminate() { this.terminated = true; }
     };
     const OrigBlob = win.Blob;

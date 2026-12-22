@@ -1943,11 +1943,11 @@
   // reported with the analyses that recover it. pairwise[i][j] = number of
   // clades found in exactly one of consensus i and consensus j (Robinson-Foulds
   // distance between the consensus trees, counting clades).
+  // A set may give `keys` (clade keys of each tree, e.g. after collapsing) instead of trees.
   function compareTreatments(sets, n) {
     const strict = sets.map((s) => {
-      const counts = new Map();
-      for (const t of s.trees) for (const c of new Set(clades(t))) counts.set(c, (counts.get(c) || 0) + 1);
-      return new Set([...counts].filter(([, v]) => v === s.trees.length).map(([k]) => k));
+      const ks = s.keys || s.trees.map(clades);
+      return new Set([...countKeys(ks)].filter(([, v]) => v === ks.length).map(([k]) => k));
     });
     const all = new Set();
     strict.forEach((ks) => ks.forEach((c) => all.add(c)));
@@ -2006,22 +2006,29 @@
         if ((a & b) === 0) { supported[v] = 1; break; }
       }
     }
-    const keys = [], words = Math.ceil(n / 32);
-    function rec(v) {
-      if (v < n) { const b = new Uint32Array(words); b[v >> 5] |= 1 << (v & 31); return { node: { tip: v }, bits: b, size: 1 }; }
-      const kids = [], bits = new Uint32Array(words);
-      let size = 0;
-      for (const c of [tree.left[v], tree.right[v]]) {
-        const r = rec(c);
-        for (let q = 0; q < words; q++) bits[q] |= r.bits[q];
-        size += r.size;
-        if (c >= n && !supported[c]) kids.push(...r.node.children); else kids.push(r.node);
-      }
-      const node = { children: kids, node: v };
-      if (v !== root && supported[v] && size > 1 && size < n - 1 && !(bits[0] & 1)) { node.key = Array.from(bits).join('.'); keys.push(node.key); }
-      return { node, bits, size };
+    const r = collapseFrom(tree, supported);
+    return { node: r.node, keys: r.keys };
+  }
+  // The tree with every branch v not marked in `supported` collapsed: { keys, node }. The nested
+  // structure is only built when asked for, since most trees of a large set are never drawn.
+  function collapseFrom(tree, supported) {
+    const n = tree.n, root = tree.root, words = Math.ceil(n / 32), keys = [], keyOf = new Array(2 * n - 1).fill(null), bits = new Array(2 * n - 1);
+    for (let i = 0; i < n; i++) { const b = new Uint32Array(words); b[i >> 5] |= 1 << (i & 31); bits[i] = b; }
+    for (const v of postorder(tree, [])) {
+      const b = new Uint32Array(words), l = bits[tree.left[v]], r = bits[tree.right[v]]; let size = 0;
+      for (let q = 0; q < words; q++) { b[q] = l[q] | r[q]; size += popcnt(b[q]); }
+      bits[v] = b;
+      if (v !== root && supported[v] && size > 1 && size < n - 1 && !(b[0] & 1)) { keyOf[v] = Array.from(b).join('.'); keys.push(keyOf[v]); }
     }
-    return { node: rec(root).node, keys };
+    let node = null;
+    const rec = (v) => {
+      if (v < n) return { tip: v };
+      const kids = [];
+      for (const c of [tree.left[v], tree.right[v]]) { const x = rec(c); if (c >= n && !supported[c]) kids.push(...x.children); else kids.push(x); }
+      const x = { children: kids, node: v }; if (keyOf[v]) x.key = keyOf[v];
+      return x;
+    };
+    return { keys, get node() { return node || (node = rec(root)); } };
   }
   // Distinct trees after collapsing: [{ node, keys, from: [indices of the binary trees] }]
   function collapseAll(data, trees) {
@@ -2034,16 +2041,20 @@
     return list;
   }
   // Consensus from sets of clade keys (e.g. collapsed trees). level 1 = strict, 0.5 = majority rule.
-  function consensusOfKeys(keySets, n, level) {
+  function countKeys(keySets) {
     const counts = new Map();
     for (const ks of keySets) for (const c of new Set(ks)) counts.set(c, (counts.get(c) || 0) + 1);
+    return counts;
+  }
+  function consensusOfCounts(counts, total, n, level) {
     const keep = [], freq = new Map();
     for (const [k, v] of counts) {
-      const f = v / keySets.length;
-      if ((level >= 1 && v === keySets.length) || (level < 1 && f > level)) { keep.push(k); freq.set(k, f); }
+      const f = v / total;
+      if ((level >= 1 && v === total) || (level < 1 && f > level)) { keep.push(k); freq.set(k, f); }
     }
     return buildFromClades(n, keep, freq);
   }
+  function consensusOfKeys(keySets, n, level) { return consensusOfCounts(countKeys(keySets), keySets.length, n, level); }
 
   /* ------------------------------------------------------------------ */
   /* Character changes on branches (synapomorphies)                      */
@@ -2160,26 +2171,36 @@
   // Changes found on the same branch in every tree: Map nodeKey -> [{c, from, to}].
   // Keys as in nodeKeys(); only branches present in all trees are listed.
   function commonChanges(data, trees, mode) {
+    const a = changeCollector(data, mode);
+    for (const t of trees) a.add(t);
+    return a.result();
+  }
+  // The same, one tree at a time: add(tree) for each, then result()
+  function changeCollector(data, mode) {
     const sc = new Scorer(data);
     let acc = null;
-    for (const t of trees) {
-      const keys = nodeKeys(t), bc = branchChanges(data, t, mode, sc), cur = new Map();
-      for (let v = 0; v < keys.length; v++) {
-        if (!keys[v]) continue;
-        const mset = new Map();
-        for (const ch of bc[v]) mset.set(ch.c + '|' + ch.from.join('') + '>' + ch.to.join(''), ch);
-        cur.set(keys[v], mset);
-      }
-      if (!acc) acc = cur;
-      else for (const [k, mset] of acc) {
-        const other = cur.get(k);
-        if (!other) { acc.delete(k); continue; }
-        for (const id of [...mset.keys()]) if (!other.has(id)) mset.delete(id);
-      }
-    }
-    const out = new Map();
-    if (acc) for (const [k, mset] of acc) out.set(k, [...mset.values()].sort((a, b) => a.c - b.c));
-    return out;
+    return {
+      add(t) {
+        const keys = nodeKeys(t), bc = branchChanges(data, t, mode, sc), cur = new Map();
+        for (let v = 0; v < keys.length; v++) {
+          if (!keys[v]) continue;
+          const mset = new Map();
+          for (const ch of bc[v]) mset.set(ch.c + '|' + ch.from.join('') + '>' + ch.to.join(''), ch);
+          cur.set(keys[v], mset);
+        }
+        if (!acc) { acc = cur; return; }
+        for (const [k, mset] of acc) {
+          const other = cur.get(k);
+          if (!other) { acc.delete(k); continue; }
+          for (const id of [...mset.keys()]) if (!other.has(id)) mset.delete(id);
+        }
+      },
+      result() {
+        const out = new Map();
+        if (acc) for (const [k, mset] of acc) out.set(k, [...mset.values()].sort((a, b) => a.c - b.c));
+        return out;
+      },
+    };
   }
 
   /* ------------------------------------------------------------------ */
@@ -2313,9 +2334,9 @@
   const api = {
     NA, MISSING, ISAPPLIC, RNG, encode, setImplied, cost, expandWeights, mixSeed, Tree, postorder, fromNested, toNested, rootOn, randomTree,
     toNewick, nestedToNewick, parseNewick, parseTrees, Scorer, NAInc, Searcher, charBounds, charStats, charStatesAt, clades, treeKey, consensus, consensusOfKeys,
-    nestedFromTree, analyse, searchOpts, repsNeeded, replicate, sectorial, finishTrees, mergeAndFinish, fuse, Pool, resample, resampleRep, bremer,
+    nestedFromTree, analyse, searchOpts, repsNeeded, replicate, sectorial, finishTrees, mergeAndFinish, fuse, collectEqual, Pool, resample, resampleRep, bremer,
     compareTreatments, compareAnalyses: compareTreatments, setToStates, prune, regraft, rerootSubtree, collectNodes, cladeTips,
-    collapseTree, collapseAll, nodeKeys, branchChanges, commonChanges, rerootOnOutgroup,
+    collapseTree, collapseFrom, collapseAll, countKeys, consensusOfCounts, nodeKeys, branchChanges, commonChanges, changeCollector, rerootOnOutgroup,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.OCEngine = api;
