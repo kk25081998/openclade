@@ -17,7 +17,7 @@ Morphological phylogenetics usually involves several programs: a matrix editor (
 ## Features
 
 - **Input.** NEXUS (incl. interleaved, CHARSTATELABELS, quoted names, `(01)`/`{01}` polymorphisms) and TNT `xread`, with data checks. Ordered characters, weights and exclusions are read from the file (`ASSUMPTIONS`/`SETS`/`PAUP` blocks, TNT `ccode`) and can be edited.
-- **Three gap treatments:** inapplicable (Brazeau et al. 2019 algorithm, as implemented in MorphyLib/TreeSearch; cells coded as "a state or a gap", such as `{0-}`, are read as unknown, which differs from TreeSearch), missing, or extra state.
+- **Four gap treatments:** hierarchical (Hopkins & St John 2021, scored exactly), inapplicable (Brazeau et al. 2019 algorithm, as implemented in MorphyLib/TreeSearch; cells coded as "a state or a gap", such as `{0-}`, are read as unknown, which differs from TreeSearch), missing, or extra state.
 - **Equal or implied weights** (Goloboff 1993).
 - **Constraints:** groups that must, or must not, form a clade. Several outgroup taxa, optionally with a monophyletic ingroup.
 - **Search:** independent replicates of random addition, SPR and TBR swapping, the parsimony ratchet and tree drifting, then tree fusing (Goloboff 1999), collection of all equally parsimonious trees reachable by TBR, and rounds that combine trees of different replicates to find those that are not. Runs in a WebAssembly kernel that scores 128 characters at a time. Replicates run in parallel across CPU cores (Web Workers).
@@ -27,6 +27,7 @@ Morphological phylogenetics usually involves several programs: a matrix editor (
 - **Support:** bootstrap, jackknife and Bremer support.
 - **Reading the trees:** strict and majority-rule consensus; optional collapsing of branches with no support; per-character steps, CI and RI; ancestral state mapping; synapomorphy lists (unambiguous, ACCTRAN, DELTRAN) for single trees and for the strict consensus.
 - **Your own trees.** Trees from TNT, PAUP\* or R can be loaded, scored and mapped.
+- **Links.** A link can open a matrix that is on the web, or hold the matrix itself, with the settings and the search started.
 - **Data check.** Flags cells whose gap coding contradicts the character they depend on.
 - **Exports:** Newick, NEXUS trees, SVG/PNG/PDF figures, tab-separated tables, an R script that re-scores the trees in TreeSearch, a MrBayes file, a TNT script, and a methods paragraph.
 - **Fast rescoring:** exact indirect length calculation for ordinary characters; for characters scored with the inapplicable algorithm, a lower-bound screen followed by incremental re-evaluation.
@@ -51,6 +52,7 @@ Run with `npm test`, `npm run test:data` (needs `DATASETS` pointing at the 31 pu
 |---|---|---|
 | Search kernel | WebAssembly kernel vs the JavaScript engine on all 31 matrices: scores, search stages, neighbourhoods | 6,696 scores and 2,232 stages identical |
 | The app's search vs all possible trees | 8-taxon subsets of all 31 matrices, all 10,395 trees enumerated; every option of the app | 1,789/1,789 |
+| Hierarchical characters | Scores of 6,000 small trees against all assignments of the structure to the ancestors; the kernel against the JavaScript engine on all 31 matrices; the worked example of Hopkins & St John (2021) | 19,504/19,504 and 3,339/3,339 |
 | Hand-worked inapplicable cases | 41 single-character cases with expected lengths from the MorphyLib test suite, on two rootings | 41/41 correct |
 | Agreement with TreeSearch | Best + 25 random trees per matrix, all 31 matrices, re-scored with TreeSearch: equal weights, implied weights (k = 10), ordered characters | 806/806 identical in each |
 | Independent scoring | Engine vs a separate Sankoff dynamic-programming scorer: unordered characters (930 trees), and ordered characters, weights, exclusions and implied-weights fit (372 trees) | 930/930; 1,519/1,519 |
@@ -72,6 +74,7 @@ The comparison with TNT (`validation/tnt`) is run by hand, because TNT cannot be
 ## Known limitations
 
 - Speed: on two cores, published matrices of up to 88 taxa took from under a second to about two minutes. Beyond about 150 taxa with many inapplicable characters a search can need hours (one replicate took 3 s on a simulated matrix of 150 taxa and 300 characters, and 3 minutes on one of 300 taxa and 500 characters). TNT is built for such data sets.
+- Hierarchical characters need equal weights, and the suggested list of controlling characters has to be checked by eye.
 - No step matrices, irreversible or Dollo characters, or continuous characters.
 - Needs WebAssembly, which all current browsers have. Version 0.2.1 (`/v/0.2.1/`) runs without it.
 - Bootstrap replicates use one random-addition + TBR search each (a "quick" resampling strategy). Bremer values come from heuristic searches and are upper bounds.
@@ -85,6 +88,10 @@ Please cite OpenClade, and cite Brazeau, Guillerme & Smith (2019) for the inappl
 > Khosa, K. (2026). *OpenClade: parsimony analysis of morphological character matrices in the browser* (v0.2.1). Zenodo. https://doi.org/10.5281/zenodo.23634128
 
 > Brazeau, M. D., Guillerme, T. & Smith, M. R. (2019). An algorithm for morphological phylogenetic analysis with inapplicable data. *Systematic Biology* 68: 619–631. https://doi.org/10.1093/sysbio/syy083
+
+If you use the hierarchical treatment, cite Hopkins & St John (2021) instead:
+
+> Hopkins, M. J. & St John, K. (2021). Incorporating hierarchical characters into phylogenetic analysis. *Systematic Biology* 70: 1163–1180.
 
 The same metadata is in `CITATION.cff` (GitHub's "Cite this repository" button).
 

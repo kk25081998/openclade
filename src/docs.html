@@ -293,6 +293,8 @@ pre code { background: none; padding: 0; }
         <dd>Gaps are read as <code>?</code>, as in the default settings of TNT and PAUP*. A tailless ancestor can be given any tail colour, so a colour that appears twice can cost nothing.</dd>
         <dt>Extra state</dt>
         <dd>A gap is one more state, like <code>0</code> or <code>1</code>. Gaining or losing a tail is then counted twice: once in the tail character and again in tail colour.</dd>
+        <dt>Hierarchical</dt>
+        <dd>The method of Hopkins &amp; St John (2021). The character that says whether a structure is present is scored together with the characters that describe it, so a structure with ten characters cannot outvote ten structures with one each. It needs to know which character controls which: see <a href="#hierarchical">Hierarchical characters</a>.</dd>
       </dl>
       <h3 id="gap-example"><a class="self" href="#gap-example">A worked example</a></h3>
       <p>Seven animals are scored for three characters. Tail colour is inapplicable (<code>-</code>) in the three animals without a tail.</p>
@@ -363,13 +365,35 @@ pre code { background: none; padding: 0; }
               <tr><td>Inapplicable</td><td class="n">3</td><td class="n">4</td><td class="win">X</td></tr>
               <tr><td>Missing</td><td class="n">3</td><td class="n">3</td><td>Neither: a tie</td></tr>
               <tr><td>Extra state</td><td class="n">4</td><td class="n">5</td><td class="win">X</td></tr>
+              <tr><td>Hierarchical</td><td class="n">3</td><td class="n">3</td><td>Neither: a tie</td></tr>
             </tbody>
           </table></div>
         </div>
-        <figcaption>Tree lengths in steps, calculated by OpenClade; the test suite checks these numbers. With gaps as missing data, the tailless ancestors of E and F can be "red", so the second red tail costs nothing and the trees tie. The inapplicable algorithm counts the second origin of a red tail and prefers tree X. Extra state also prefers X, but only because it counts the tail twice. The example follows the "tail colour problem" of Maddison (1993).</figcaption>
+        <figcaption>Tree lengths in steps, calculated by OpenClade; the test suite checks these numbers. With gaps as missing data, the tailless ancestors of E and F can be "red", so the second red tail costs nothing and the trees tie. The inapplicable algorithm counts the second origin of a red tail and prefers tree X. Extra state also prefers X, but only because it counts the tail twice. The hierarchical method counts the second tail but not its colour: colours are compared only along branches where the tail is present. The example follows the "tail colour problem" of Maddison (1993).</figcaption>
       </figure>
       <h3 id="which-gap"><a class="self" href="#which-gap">Which should I use?</a></h3>
       <p>Use <strong>inapplicable</strong> when your gaps mean "does not apply". That is the usual case when a matrix scores the presence of a structure in one character and its features in others. Use <strong>missing</strong> to repeat an analysis that was run in TNT or PAUP* with default settings. Report the treatment in your methods. Reviewers may ask how much it matters, and <a href="#compare">Compare gap treatments</a> answers that in one run.</p>
+      <h3 id="hierarchical"><a class="self" href="#hierarchical">Hierarchical characters</a></h3>
+      <p>Many matrices score a structure in one <em>controlling</em> character (tail: absent or present) and its features in several <em>dependent</em> ones (tail colour, tail length, tail spines). With <span class="ui">Hierarchical</span>, each such group is scored as one unit. On every branch of the tree:</p>
+      <ul>
+        <li>gaining or losing the structure costs 1 step;</li>
+        <li>where the structure is present at both ends, the cost is α times the share of its dependent characters that change. If 2 of 5 change, that is 0.4 with α = 1;</li>
+        <li>where the structure is absent, its dependent characters cost nothing.</li>
+      </ul>
+      <p>So α sets how much the details of a structure count beside its presence. With α = 1 (the default, as in TreeSearch) a complete change of every detail costs as much as gaining the structure; with α = 0 the details are ignored. Hopkins &amp; St John tried values from 0 to 1; if your result depends on α, report it. Characters outside any group are scored as usual, and gaps in them are read as missing. Lengths can be fractions.</p>
+      <h4>Telling OpenClade which character controls which</h4>
+      <p>When you choose Hierarchical, the box <span class="ui">Which characters depend on which</span> is filled in with a suggestion worked out from where the gaps are. <strong>Check it against your character list.</strong> The pattern of gaps cannot tell a character that controls another from one that happens to match it. Each line is one group:</p>
+      <p><code>12=0: 13-16</code> means that characters 13 to 16 do not apply in taxa where character 12 has state 0. If more than one state means "absent", list them together: <code>12=03: 13-16</code>. A dependent character can control others in turn; give it a line of its own.</p>
+      <h4>How OpenClade scores it</h4>
+      <p>OpenClade finds the lowest cost over every way of assigning the structure and its details to the ancestors. The code in TreeSearch first gives the ancestors their dependent states by ordinary parsimony, and then chooses where the structure was present. That is nearly always enough, but it can give a slightly higher cost. Some details that the papers leave open:</p>
+      <ul>
+        <li>If the controlling character is unknown (<code>?</code>) but a dependent character is scored, the structure is taken to be present.</li>
+        <li>If the controlling character has several states that are not "absent", such as "tail short" and "tail long", they count as one more dependent character.</li>
+        <li>The dependents of a dependent character share its part of the cost.</li>
+        <li>Ordered characters are treated as unordered inside a group. Their weights are used only outside groups.</li>
+        <li>Resampling keeps or drops a group as a whole.</li>
+        <li>Implied weights cannot be combined with this method.</li>
+      </ul>
     </section>
 
     <section aria-labelledby="weighting">
@@ -560,6 +584,29 @@ not: Taxon D, Taxon E</code></pre>
           <tr><td>Methods text</td><td>A paragraph for your methods section with your exact settings. Check it before you submit.</td></tr>
         </tbody>
       </table></div>
+      <h3 id="links"><a class="self" href="#links">Links that open a matrix</a></h3>
+      <p>A link can open OpenClade with a matrix and settings already in place. The Export tab makes two kinds:</p>
+      <dl class="terms">
+        <dt>Copy link to the file</dt>
+        <dd>For a matrix that is on the web, for example in a data repository. The link holds the address of the file, and your browser fetches it when the link is opened. You can open a matrix from an address yourself in step 1, under <span class="ui">Open from a web address</span>. The site that holds the file must allow other pages to read it; files on GitHub can be opened this way. If a site does not allow it, the page says so and gives a download link.</dd>
+        <dt>Copy link with the matrix in it</dt>
+        <dd>The matrix itself is compressed into the link. Nothing needs to be on the web, but the link is long: one of 62 taxa and 242 characters gives about 15,000 characters. Some mail programs cut long links.</dd>
+      </dl>
+      <p>Both links hold everything after a <code>#</code> sign. Browsers never send that part of an address to a server, so OpenClade's website does not see which matrix was opened. Anyone who has a link with the matrix in it has your matrix.</p>
+      <p>You can also write a link by hand, for example for a paper or a course page:</p>
+      <p><code>https://kartikkhosa.com/openclade/#matrix=https://example.org/my.nex&amp;gap=missing&amp;run=1</code></p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Part</th><th>Values</th></tr></thead>
+        <tbody>
+          <tr><td><code>matrix=</code></td><td>The full address of a NEXUS, TNT or OpenClade analysis file, starting with <code>https://</code></td></tr>
+          <tr><td><code>gap=</code></td><td><code>inapplicable</code>, <code>missing</code>, <code>extra</code> or <code>hierarchical</code></td></tr>
+          <tr><td><code>wt=</code>, <code>concavity=</code></td><td><code>equal</code> or <code>implied</code>, and <i>k</i></td></tr>
+          <tr><td><code>int=</code></td><td><code>quick</code>, <code>standard</code> or <code>thorough</code></td></tr>
+          <tr><td><code>outgroup=</code></td><td>A taxon name as in the matrix</td></tr>
+          <tr><td><code>run=1</code></td><td>Start the analysis as soon as the matrix is loaded. Without it, the page waits for you.</td></tr>
+        </tbody>
+      </table></div>
+      <p>The page asks nothing and stores nothing. It shows the settings it took from the link, and you can change them before you run the analysis.</p>
       <h3 id="saved"><a class="self" href="#saved">Saving an analysis so that it can be run again</a></h3>
       <p>The analysis file holds the text of your matrix, every setting, the random seed, the version of OpenClade and the result: the score and every tree. Drop it on step 1, in place of a matrix, and the matrix and settings are restored. <span class="ui">Run it again and compare</span> repeats the search and reports whether it found the same score and the same set of trees.</p>
       <p>Because a search does not depend on the computer or on the number of cores, a reviewer who opens your file should get exactly your result. Two things can prevent that, and both are reported: a search that reached its time limit, and a different version of OpenClade. Each released version stays available at its own address, <code>kartikkhosa.com/openclade/v/</code> followed by the version number, and the page names the address to use when a file was made with another version. The file contains your matrix, so treat it like your data.</p>
@@ -567,7 +614,7 @@ not: Taxon D, Taxon E</code></pre>
 
     <section aria-labelledby="cite">
       <h2 id="cite"><a class="self" href="#cite">How to cite</a></h2>
-      <p>Please cite OpenClade, and cite Brazeau, Guillerme &amp; Smith (2019) when you use the inapplicable treatment.</p>
+      <p>Please cite OpenClade, and cite Brazeau, Guillerme &amp; Smith (2019) when you use the inapplicable treatment, or Hopkins &amp; St John (2021) when you use the hierarchical one.</p>
       <blockquote class="cite"><p id="cite-oc">Khosa, K. (2026). OpenClade: parsimony analysis of morphological character matrices in the browser (v{{VERSION}}). Zenodo. https://doi.org/10.5281/zenodo.23634128</p><button class="copy" data-copy="cite-oc">Copy</button></blockquote>
       <blockquote class="cite"><p id="cite-bgs">Brazeau, M. D., Guillerme, T. &amp; Smith, M. R. (2019). An algorithm for morphological phylogenetic analysis with inapplicable data. Systematic Biology 68: 619–631. https://doi.org/10.1093/sysbio/syy083</p><button class="copy" data-copy="cite-bgs">Copy</button></blockquote>
       <p>The methods paragraph also cites the methods you used: the parsimony ratchet, tree drifting and tree fusing, and implied weighting and Bremer support when they were part of the analysis. If you analysed one of the example matrices, cite its authors; each example shows its reference in step 1.</p>
@@ -580,6 +627,7 @@ not: Taxon D, Taxon E</code></pre>
         <li>Felsenstein, J. (1985). Confidence limits on phylogenies: an approach using the bootstrap. <i>Evolution</i> 39: 783–791.</li>
         <li>Goloboff, P. A. (1993). Estimating character weights during tree search. <i>Cladistics</i> 9: 83–91.</li>
         <li>Goloboff, P. A. (1999). Analyzing large data sets in reasonable times: solutions for composite optima. <i>Cladistics</i> 15: 415–428.</li>
+        <li>Hopkins, M. J. &amp; St John, K. (2021). Incorporating hierarchical characters into phylogenetic analysis. <i>Systematic Biology</i> 70: 1163–1180.</li>
         <li>Lewis, P. O. (2001). A likelihood approach to estimating phylogeny from discrete morphological character data. <i>Systematic Biology</i> 50: 913–925.</li>
         <li>Maddison, W. P. (1993). Missing data versus missing characters in phylogenetic analysis. <i>Systematic Biology</i> 42: 576–581.</li>
         <li>Nixon, K. C. (1999). The parsimony ratchet, a new method for rapid parsimony analysis. <i>Cladistics</i> 15: 407–414.</li>
@@ -614,7 +662,7 @@ not: Taxon D, Taxon E</code></pre>
         <li>No step matrices, irreversible or Dollo characters, or continuous characters.</li>
         <li>Not built for very large matrices: beyond about 150 taxa with many gaps a search can need hours.</li>
         <li>Resampling uses a fast search in each replicate, and Bremer values are upper bounds.</li>
-        <li>Under implied weights there is no extended weighting for missing data.</li>
+        <li>Under implied weights there is no extended weighting for missing data, and hierarchical characters need equal weights.</li>
         <li>ACCTRAN and DELTRAN are not offered for characters scored with the inapplicable algorithm.</li>
         <li>To repeat the comparison with TNT in the validation report you need your own copy of TNT: its licence does not allow it to be redistributed, so it is not part of the automatic tests.</li>
       </ul>

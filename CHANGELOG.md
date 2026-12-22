@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 (not yet released)
+
+### Hierarchical characters
+
+- **A fourth way to treat gaps: the method of Hopkins & St John (2021).** A character that says whether a structure is present is scored together with the characters that describe it. Gaining or losing the structure costs one step; where it is present, its dependent characters cost at most α per branch, however many there are. The page suggests which character controls which from the pattern of gaps, and you can edit the list and α.
+- The cost is the exact minimum over all ways of assigning the structure to the ancestors. The code in TreeSearch's development version fixes the dependent states of the ancestors first and can give a slightly higher cost; `VALIDATION.md` has the comparison and a six-taxon example.
+- It works with constraints, collapsing, bootstrap, jackknife, Bremer support, the Robustness tab, analysis files and the exports. It needs equal weights.
+
+### Links that open a matrix
+
+- **`#matrix=<address>` opens a matrix that is on the web**, with settings and, if wanted, the search started: useful in a paper, a repository's README or a course page. Step 1 has a box for opening an address.
+- **"Copy link with the matrix in it"** puts the matrix and settings themselves into the link, compressed. The part of an address after `#` is not sent to any server.
+
 ## 0.3.0 (not yet released)
 
 ### Results that change

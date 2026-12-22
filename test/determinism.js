@@ -23,10 +23,12 @@ const sig = (mx, r) => ({
     { file: 'Capa2011', gapMode: 'missing', charOpts: null, constraint: null, label: 'one tree per collapsed tree', collapse: true },
     { file: 'Dikow2009', gapMode: 'inapplicable', charOpts: null, constraint: null, label: 'best length in few replicates', collapse: true, noSupport: true },
     { file: 'Wortley2006', gapMode: 'missing', charOpts: null, constraint: null, label: 'limit on trees reached', collapse: true, maxTrees: 60, noSupport: true },
+    { file: 'Sano2011', gapMode: 'hierarchical', charOpts: null, constraint: null, label: 'hierarchical characters', collapse: true, noReference: true },
   ];
   for (const c of cases) {
     const mx = P.parseMatrix(fs.readFileSync(D + '/' + c.file + '.nex', 'utf8'));
     if (c.order) mx.ordered = Array.from({ length: mx.nchar }, (_, i) => i % 4 === 0);
+    if (c.gapMode === 'hierarchical') c.charOpts = { hierarchy: P.findHierarchy(mx, 0.9).blocks, alpha: 0.5 };
     const cfg = { mx: { taxa: mx.taxa, cells: mx.cells, nchar: mx.nchar, symbols: mx.symbols, ordered: mx.ordered, weights: mx.weights, excluded: mx.excluded },
       gapMode: c.gapMode, charOpts: c.charOpts, constraint: c.constraint,
       opts: { hits: 3, minReps: 12, maxReps: 60, ratchetIter: 4, maxTrees: c.maxTrees || 2000, mix: 40, seed: 11, timeLimit: 240000, collapse: !!c.collapse },
@@ -35,7 +37,7 @@ const sig = (mx, r) => ({
     for (const W of [1, 2, 3]) { const r = await run(cfg, W); check(`${c.file}: no error on ${W} worker(s)`, !r.error, r.error); sigs.push(sig(mx, r)); result = r.trees; }
     const data = E.encode(mx, c.gapMode, c.charOpts);
     const sc = new E.Scorer(data);
-    console.log(`  ${c.file} (${c.label}): score ${(sigs[0].best / data.scoreDiv).toFixed(data.iw ? 5 : 0)}, found by ${sigs[0].hits} of ${sigs[0].reps} replicates, ${sigs[0].trees.split('#').length} trees, ${sigs[0].bremer.split(' ').length} Bremer values`);
+    console.log(`  ${c.file} (${c.label}): score ${(sigs[0].best / data.scoreDiv).toFixed(data.iw || data.hs ? 5 : 0)}, found by ${sigs[0].hits} of ${sigs[0].reps} replicates, ${sigs[0].trees.split('#').length} trees, ${sigs[0].bremer.split(' ').length} Bremer values`);
     check(`${c.file}: not cut short by the time limit`, !sigs[0].timedOut);
     for (const key of ['best', 'reps', 'hits', 'rounds', 'islands', 'trees', 'support', 'bremer']) {
       check(`${c.file}: same ${key} on 1 and 2 workers`, sigs[0][key] === sigs[1][key], !['trees', 'support', 'bremer'].includes(key) ? [sigs[0][key], sigs[1][key]] : undefined);
@@ -53,7 +55,7 @@ const sig = (mx, r) => ({
     const other = await run(Object.assign({}, cfg, { support: null, bremer: null, opts: Object.assign({}, cfg.opts, { seed: 12 }) }), 2);
     check(`${c.file}: second seed agrees on the best score`, Math.abs(other.trees.best - result.best) <= data.tieTol, [other.trees.best, result.best]);
     // the reference engine's own search must not find anything better
-    if (!c.noSupport) {
+    if (!c.noSupport && !c.noReference) { // (it has no search for hierarchical characters)
       const ref = E.analyse(data, { hits: 3, maxReps: 12, ratchetIter: 4, maxTrees: 50, seed: 11, timeLimit: 120000, constraint: c.constraint });
       check(`${c.file}: the reference engine finds nothing better`, ref.bestScore >= result.best - data.tieTol, [ref.bestScore, result.best]);
     }

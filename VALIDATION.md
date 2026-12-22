@@ -37,6 +37,21 @@ Cells coded as "a state or a gap", such as `{0-}`, are read as unknown (`?`) unl
 
 **Exports run in the programs they are for.** The R script exported for the Vinther et al. (2008) example was run in R (50/50 trees agree with TreeSearch), as was one with three ordered characters and a constraint (18/18). The exported MrBayes files (plain, and with ordered characters and a constraint) were run in MrBayes 3.2 to the end of a short analysis; MrBayes reported the ordered characters and the constraint as set. The TNT script has not been run in TNT.
 
+### Hierarchical characters (0.4.0)
+
+The score of Hopkins & St John (2021) for a structure and the characters that depend on it is a minimum over all ways of saying where on the tree the structure is present. OpenClade computes that minimum exactly.
+
+| Test | Method | Result |
+|---|---|---|
+| Scoring (`test/hierarchy.js`) | 6,000 random small trees with random groups of characters, nested groups, missing cells and polymorphisms: the score against every assignment of the structure to the ancestors. Also: the same score from every root; α = 0 equals ordinary parsimony on the controlling characters alone; and the two trees of Hopkins & St John's Figure 1, which score 6 + α and 3 + 2α | 19,504/19,504 |
+| Search kernel vs the JavaScript engine (`test/hierarchy_kernel.js`) | All 31 matrices, α = 1 and 0.5, groups worked out from the gaps: random trees, the score at the end of every search stage, the screening bound, and which branches are collapsed | 3,339/3,339 |
+| The app's search vs all possible trees (`test/search_exact.js`) | 8-taxon subsets of all 31 matrices with hierarchical characters added to the analyses below: every shortest tree found, none extra; no Bremer value below the true one | @@SE@@ |
+| Against TreeSearch's code (`validation/hierarchical/run.sh`) | 367 groups of characters from the 31 matrices, 20 random trees each, α = 1 and 0.5, scored by `score_hierarchy_block()` of TreeSearch's development version (commit eda7a36, 4 August 2026) | 14,061 of 14,680 scores identical; OpenClade lower in the other 619, by 0.52 on average and at most 2.0; never higher |
+
+**Why the two differ.** TreeSearch's code first gives every ancestor a state for each dependent character by ordinary parsimony, over the whole tree, and then finds the best assignment of the structure's presence given those states. OpenClade chooses both together, so it can only be equal or lower. In the first row its score equals the true minimum on every tree.
+
+The smallest case we found has six taxa and one dependent character, and can be checked by hand. The tree is `(A,(B,(C,(D,(E,F)))))`. The structure is present in A, B, C and F and absent in D and E; the dependent character is 0 in A and C and 1 in B and F. In the best assignment the structure is lost once, in the common ancestor of D, E and F, and gained again in F: 2 steps. The dependent character then changes once among A, B and C, and F has nothing to be compared with. The total is 3 with α = 1. TreeSearch's code gives 4 with the taxa in this order, because it lets F influence the states given to the ancestors of A, B and C, although the structure in F is a separate origin. Its score also depends on the order of the taxa in the matrix, which decides ties: 3 in 480 of the 720 orders and 4 in the other 240. `test/hierarchy.js` includes this case.
+
 ## Correctness of search
 
 | Test | Method | Result |

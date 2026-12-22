@@ -19,7 +19,7 @@ const ids = new Set([...doc.querySelectorAll('[id]')].map((e) => e.id));
 const inner = [...doc.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute('href').slice(1));
 const brokenInner = inner.filter((id) => !ids.has(id));
 check('guide: every in-page link has a target', brokenInner.length === 0, brokenInner);
-check('guide: has the sections the app links to', ['start', 'matrix', 'gaps', 'weighting', 'characters-settings', 'outgroup', 'search', 'constraints', 'more-settings', 'support', 'tree', 'characters', 'synapomorphies', 'compare', 'coding-check', 'own-trees', 'export', 'saved', 'cite', 'trouble'].every((id) => ids.has(id)));
+check('guide: has the sections the app links to', ['start', 'matrix', 'gaps', 'weighting', 'characters-settings', 'hierarchical', 'links', 'outgroup', 'search', 'constraints', 'more-settings', 'support', 'tree', 'characters', 'synapomorphies', 'compare', 'coding-check', 'own-trees', 'export', 'saved', 'cite', 'trouble'].every((id) => ids.has(id)));
 
 // 2. Links from the app (both builds) into the guide
 for (const [file, prefix] of [['index.html', 'docs/'], ['openclade.html', 'https://kartikkhosa.com/openclade/docs/']]) {
@@ -49,8 +49,8 @@ const rows = [...doc.querySelectorAll('#gaps ~ * table, section[aria-labelledby=
 const printed = [...rows].map((tr) => [...tr.children].slice(1, 3).map((td) => td.textContent.trim()).join('/')).join(' ');
 const mx = P.parseMatrix('#NEXUS\nbegin data; dimensions ntax=7 nchar=3; format symbols="01" missing=? gap=-;\nmatrix\nOutgroup 0-0\nA 110\nB 110\nC 0-1\nD 0-1\nE 111\nF 111\n;\nend;');
 const X = '(Outgroup,((C,D),((A,B),(E,F))));', Y = '(Outgroup,((A,B),(C,(D,(E,F)))));';
-const len = (mode, nwk) => new E.Scorer(E.encode(mx, mode)).length(E.fromNested(7, E.parseNewick(nwk, mx.taxa)));
-const computed = ['inapplicable', 'missing', 'extra'].map((m) => len(m, X) + '/' + len(m, Y)).join(' ');
+const len = (mode, nwk) => { const d = E.encode(mx, mode, mode === 'hierarchical' ? { hierarchy: P.findHierarchy(mx, 0.9).blocks, alpha: 1 } : undefined); return new E.Scorer(d).length(E.fromNested(7, E.parseNewick(nwk, mx.taxa))) / d.scoreDiv; };
+const computed = ['inapplicable', 'missing', 'extra', 'hierarchical'].map((m) => len(m, X) + '/' + len(m, Y)).join(' ');
 check('guide example: printed lengths match the engine', printed === computed, [printed, computed]);
 const coded = [...doc.querySelectorAll('.example td.c')].map((td) => td.textContent.replace(/\s/g, ''));
 check('guide example: coded rows match the test matrix', coded.join(',') === '0-0,110,0-1,111', coded);

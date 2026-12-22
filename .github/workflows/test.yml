@@ -23,6 +23,7 @@ jobs:
         run: |
           node test/score_vs_sankoff.js
           node test/kernel.js
+          node test/hierarchy_kernel.js
           node test/char_model.js
           node test/screen_bound.js
       - name: Search, constraints and Bremer support against exhaustive enumeration

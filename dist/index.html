@@ -223,6 +223,8 @@ th.num { text-align: right; }
 .check { display: inline-flex; gap: 6px; align-items: center; font-size: .88rem; color: var(--ink); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
 /* additions for v0.2 */
+.seg label:has(input:disabled) { color: var(--muted); opacity: .55; cursor: not-allowed; }
+#hierarchy { min-height: 112px; }
 .seg.two, .seg.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .seg.four label:nth-child(2) { border-right: 0; }
 .seg.four label:nth-child(-n+2) { border-bottom: 1px solid var(--line); }

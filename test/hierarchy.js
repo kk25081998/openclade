@@ -64,5 +64,11 @@ for (const alpha of [0, 0.5, 1]) {
   const len = (nt) => sc.length(E.fromNested(4, nt)) / d.scoreDiv;
   check(`Figure 1, alpha ${alpha}`, Math.abs(len([0, [1, [2, 3]]]) - (6 + alpha)) < 1e-9 && Math.abs(len([0, [3, [1, 2]]]) - (3 + 2 * alpha)) < 1e-9, [len([0, [1, [2, 3]]]), len([0, [3, [1, 2]]])]);
 }
+// Smallest case in which fixing the dependent states first is not optimal (see VALIDATION.md): the least cost is 3, not 4
+{
+  const mx = mxOf([['1', '0'], ['1', '1'], ['1', '0'], ['0', '-'], ['0', '-'], ['1', '1']]);
+  const d = E.encode(mx, 'hierarchical', { hierarchy: [{ c: 0, absent: '0', deps: [1] }], alpha: 1 });
+  check('six-taxon case of VALIDATION.md', new E.Scorer(d).length(E.fromNested(6, [0, [1, [2, [3, [4, 5]]]]])) / d.scoreDiv === 3, new E.Scorer(d).length(E.fromNested(6, [0, [1, [2, [3, [4, 5]]]]])) / d.scoreDiv);
+}
 console.log(`${pass}/${pass + fail} checks of hierarchical characters passed (${cases} trees against brute force)`);
 process.exit(fail ? 1 : 0);
