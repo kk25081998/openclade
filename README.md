@@ -8,7 +8,7 @@
 
 Parsimony analysis of morphological character matrices in the web browser. Load a NEXUS or TNT file (MorphoBank exports work as they are), run a tree search, and get most parsimonious trees, consensus trees, bootstrap, jackknife and Bremer support, per-character statistics, character-state mapping, synapomorphy lists, and a methods paragraph, all in one page. Nothing is uploaded: the analysis runs locally in a Web Worker, so unpublished data stay on the user's computer.
 
-**Status: v0.4.0, released 22 December 2026.** The scoring and search are validated (see below).
+**Status: v0.5.0, released 22 December 2026.** The scoring and search are validated (see below).
 
 ## Why
 
@@ -87,7 +87,7 @@ The comparison with TNT (`validation/tnt`) is run by hand, because TNT cannot be
 
 Please cite OpenClade, and cite Brazeau, Guillerme & Smith (2019) for the inapplicable-character algorithm:
 
-> Khosa, K. (2026). *OpenClade: parsimony analysis of morphological character matrices in the browser* (v0.4.0). Zenodo. https://doi.org/10.5281/zenodo.23634128
+> Khosa, K. (2026). *OpenClade: parsimony analysis of morphological character matrices in the browser* (v0.5.0). Zenodo. https://doi.org/10.5281/zenodo.23634128
 
 > Brazeau, M. D., Guillerme, T. & Smith, M. R. (2019). An algorithm for morphological phylogenetic analysis with inapplicable data. *Systematic Biology* 68: 619–631. https://doi.org/10.1093/sysbio/syy083
 

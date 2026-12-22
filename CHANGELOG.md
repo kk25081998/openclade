@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 (not yet released)
+## 0.5.0 (2026-12-22)
 
 A new interface. The searches and their results are the same as in 0.4.0.
 
