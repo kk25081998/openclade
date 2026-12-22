@@ -2,8 +2,6 @@
 //   npm run build && npm i --no-save playwright sharp && node scripts/guide-images.js
 // (add CHROME=1 to use the installed Chrome)
 // Writes WebP images, which build.js copies to dist/docs/img.
-// FONT_DIR: optional folder of @fontsource packages, used when Google Fonts
-// cannot be reached (for example in a sandbox without internet access).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -13,23 +11,12 @@ const sharp = require('sharp');
 const ROOT = path.join(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const OUT = path.join(ROOT, 'docs', 'img');
-const FONT_DIR = process.env.FONT_DIR;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
-
-function fontCSS() {
-  const f = (pkg, file) => `/__fonts/${pkg}/files/${file}`;
-  return [
-    `@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:200 800;font-stretch:75% 100%;src:url(${f('@fontsource-variable/bricolage-grotesque', 'bricolage-grotesque-latin-standard-normal.woff2')}) format("woff2-variations")}`,
-    ...[400, 500, 600].map((w) => `@font-face{font-family:"Instrument Sans";font-style:normal;font-weight:${w};src:url(${f('@fontsource/instrument-sans', `instrument-sans-latin-${w}-normal.woff2`)}) format("woff2")}`),
-    ...[400, 500].map((w) => `@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:${w};src:url(${f('@fontsource/jetbrains-mono', `jetbrains-mono-latin-${w}-normal.woff2`)}) format("woff2")}`),
-  ].join('\n');
-}
 
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);
-  let file;
-  if (p.startsWith('/__fonts/') && FONT_DIR) file = path.join(FONT_DIR, p.slice('/__fonts/'.length));
-  else { if (p.endsWith('/')) p += 'index.html'; file = path.join(DIST, path.normalize(p).replace(/^(\.\.[/\\])+/, '')); }
+  if (p.endsWith('/')) p += 'index.html';
+  const file = path.join(DIST, path.normalize(p).replace(/^(\.\.[/\\])+/, ''));
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
@@ -40,10 +27,6 @@ const server = http.createServer((req, res) => {
 async function newPage(browser, port, scheme, viewport) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 2, colorScheme: scheme });
   page.on('pageerror', (e) => console.log('page error:', e.message));
-  if (FONT_DIR) {
-    await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: fontCSS().split('/__fonts/').join(`http://127.0.0.1:${port}/__fonts/`) }));
-    await page.route('https://fonts.gstatic.com/**', (r) => r.abort());
-  }
   // A first-time visitor would see the example notice; the screenshots leave it out.
   await page.addInitScript(() => { try { localStorage.setItem('openclade.welcomeDismissed', '1'); } catch (e) { /* ignore */ } });
   await page.goto(`http://127.0.0.1:${port}/index.html`);
@@ -67,7 +50,7 @@ server.listen(0, '127.0.0.1', async () => {
     for (const scheme of ['light', 'dark']) {
       const page = await newPage(browser, port, scheme, { width: 1440, height: 900 });
       await finished(page, /^Finished/);
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(1300); // the stain has run across the matrix
       await save(await page.screenshot(), 'app-overview' + (scheme === 'dark' ? '-dark' : ''));
       await page.close();
     }
@@ -82,10 +65,10 @@ server.listen(0, '127.0.0.1', async () => {
       });
       await page.selectOption('#mapChar', j);
       await page.waitForTimeout(200);
-      const top = await page.locator('#pane-tree .toolbar').boundingBox();
-      const tree = await page.locator('#treebox').boundingBox();
-      const legend = await page.locator('#legend').boundingBox();
-      const clip = { x: tree.x - 8, y: top.y - 8, width: tree.width + 16, height: Math.min(legend.y + legend.height + 8, tree.y + 640) - top.y + 8 };
+      await page.waitForTimeout(1100); // the stain has run across the matrix
+      const top = await page.locator('#charInfo').boundingBox();
+      const plate = await page.locator('#plate').boundingBox();
+      const clip = { x: plate.x - 8, y: top.y - 8, width: plate.width + 16, height: plate.y + plate.height - top.y + 16 };
       await save(await page.screenshot({ clip, fullPage: true }), 'tree-mapping');
       await page.close();
     }
@@ -93,7 +76,7 @@ server.listen(0, '127.0.0.1', async () => {
     {
       const page = await newPage(browser, port, 'light', { width: 1200, height: 900 });
       await finished(page, /^Finished/);
-      await page.check('#intStd', { force: true });
+      await page.evaluate(() => document.getElementById('intStd').click());
       await page.evaluate(() => { document.querySelector('.more').open = true; document.getElementById('timeLimit').value = '90'; });
       await page.click('#compare');
       await finished(page, /Compared 3 gap treatments/);

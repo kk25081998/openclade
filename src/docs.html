@@ -1,146 +1,147 @@
-<title>User guide · OpenClade</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<title>OpenClade user guide</title>
+<style>{{FONTS}}</style>
 <style>
-/* Same bench palette and type as the app. The page is a reference: a contents list that stays in view,
-   one reading column of about 68 characters, figures allowed to use the full column. */
+/* The same rules as the app: black, white and glass-grey, with colour only for character states, links and
+   warnings. The page is a reference: a contents list that stays in view and one reading column. */
 :root {
-  --bg: #f3f5f3; --surface: #ffffff; --sunk: #e9eeeb; --ink: #16201b; --ink-2: #33403a; --muted: #586560; --line: #d3dbd6;
-  --accent: #1b5a61; --accent-ink: #ffffff; --accent-soft: #dcebec; --warn: #7a4f00; --warn-soft: #fbefd5; --tail: #b3261e;
-  --s0: #0072b2; --s1: #d55e00; --s2: #009e73;
-  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Instrument Sans", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --bar-h: 56px;
+  --bg: #ffffff; --surface: #ffffff; --sunk: #e9eced; --glass: #e9eced; --ink: #000000; --ink-2: #2b2f31; --muted: #565c60; --line: #c9cfd2;
+  --accent: #006a85; --accent-soft: #dff0f5; --key: #000000; --key-ink: #ffffff; --key-over: #34393c; --warn: #6b4700; --warn-soft: #fdf0cc; --tail: #c4123f;
+  --s0: #0088a8; --s1: #c4123f; --s2: #e08a00;
+  --font-display: "National Park", "Overpass", "Trebuchet MS", system-ui, sans-serif;
+  --font-body: "OpenClade Text", "Source Sans 3", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --bar-h: 52px; --pad: 24px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #111614; --surface: #18201d; --sunk: #0d1210; --ink: #e3ebe6; --ink-2: #c4d0ca; --muted: #98a59f; --line: #2a3530;
-    --accent: #78b9bf; --accent-ink: #0d1a1c; --accent-soft: #1d3436; --warn: #e3b450; --warn-soft: #33290f; --tail: #ff8a80;
-    --s0: #4fa9e8; --s1: #ff8a3d; --s2: #2fd1a0;
+    --bg: #000000; --surface: #000000; --sunk: #15181a; --glass: #15181a; --ink: #ffffff; --ink-2: #dde2e4; --muted: #9aa2a7; --line: #363c40;
+    --accent: #5cc3e6; --accent-soft: #0d2a34; --key: #ffffff; --key-ink: #000000; --key-over: #cfd5d8; --warn: #f0c35a; --warn-soft: #2f2509; --tail: #e8476a;
+    --s0: #2fa4cf; --s1: #e8476a; --s2: #d98a1f;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #111614; --surface: #18201d; --sunk: #0d1210; --ink: #e3ebe6; --ink-2: #c4d0ca; --muted: #98a59f; --line: #2a3530;
-  --accent: #78b9bf; --accent-ink: #0d1a1c; --accent-soft: #1d3436; --warn: #e3b450; --warn-soft: #33290f; --tail: #ff8a80;
-  --s0: #4fa9e8; --s1: #ff8a3d; --s2: #2fd1a0;
+  --bg: #000000; --surface: #000000; --sunk: #15181a; --glass: #15181a; --ink: #ffffff; --ink-2: #dde2e4; --muted: #9aa2a7; --line: #363c40;
+  --accent: #5cc3e6; --accent-soft: #0d2a34; --key: #ffffff; --key-ink: #000000; --key-over: #cfd5d8; --warn: #f0c35a; --warn-soft: #2f2509; --tail: #e8476a;
+  --s0: #2fa4cf; --s1: #e8476a; --s2: #d98a1f;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--bar-h) + 20px); }
-body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.65; }
-a { color: var(--accent); text-underline-offset: 2px; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 18px; line-height: 1.55; }
+a { color: var(--accent); text-underline-offset: 2px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
 a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.gutter { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.gutter { padding-left: max(var(--pad), env(safe-area-inset-left, 0px)); padding-right: max(var(--pad), env(safe-area-inset-right, 0px)); }
 
 /* top bar (as in the app) */
-.appbar { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
-.appbar .in { max-width: 1280px; margin: 0 auto; height: var(--bar-h); display: flex; align-items: center; gap: 28px; }
-.brand { font-family: var(--font-display); font-weight: 650; font-size: 1.45rem; letter-spacing: -0.02em; margin: 0; line-height: 1; }
-.brand a { color: var(--ink); text-decoration: none; }
-.brand span { color: var(--accent); }
-.nav { display: flex; gap: 4px; align-items: center; margin: 0; padding: 0; list-style: none; font-size: .92rem; line-height: 1.5; }
-.nav a { display: block; padding: 6px 10px; border-radius: 4px; color: var(--ink-2); text-decoration: none; font-weight: 500; white-space: nowrap; }
-.nav a:hover { background: var(--sunk); color: var(--ink); }
-.nav a[aria-current="page"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
-.open-app { margin-left: auto; font-weight: 600; font-size: .92rem; line-height: 1.5; padding: 7px 14px; border-radius: 4px; background: var(--accent); color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
-.open-app:hover { filter: brightness(1.08); }
-@media (max-width: 720px) { .appbar .in { gap: 12px; } .brand { font-size: 1.25rem; } .nav .opt { display: none; } .nav a { padding: 6px 8px; } .open-app { padding: 6px 10px; } }
+.appbar { position: sticky; top: 0; z-index: 20; background: var(--glass); border-bottom: 1px solid var(--line); font-size: 16px; line-height: 1.45; }
+.appbar .in { height: var(--bar-h); display: flex; align-items: center; gap: 26px; }
+.brand { font-family: var(--font-display); font-weight: 650; font-size: 1.5rem; letter-spacing: -0.005em; margin: 0; line-height: 1; }
+.brand a { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; }
+.brand svg { display: block; width: 22px; height: 22px; }
+.nav { display: flex; gap: 20px; margin: 0; padding: 0; list-style: none; }
+.nav li { margin: 0; }
+.nav a { color: var(--ink); text-decoration: none; white-space: nowrap; padding: 6px 0; }
+.nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.nav a[aria-current="page"] { font-weight: 600; }
+.open-app { margin-left: auto; font-family: var(--font-display); font-weight: 600; padding: 6px 14px; border-radius: 3px; background: var(--key); color: var(--key-ink); text-decoration: none; white-space: nowrap; }
+.open-app:hover { background: var(--key-over); }
+@media (max-width: 720px) { :root { --pad: 16px; } .appbar .in { gap: 16px; } .nav .opt { display: none; } .open-app { padding: 6px 10px; } }
 
 /* page */
-.page { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; padding-top: 40px; padding-bottom: 72px; }
+.page { display: grid; grid-template-columns: 256px minmax(0, 860px); gap: 52px; padding-top: 44px; padding-bottom: 80px; }
+@media (min-width: 1500px) { .page { grid-template-columns: 300px minmax(0, 920px); gap: 96px; } }
 @media (max-width: 960px) { .page { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 24px; } }
-.toc { position: sticky; top: calc(var(--bar-h) + 32px); align-self: start; font-size: .9rem; line-height: 1.4; max-height: calc(100vh - var(--bar-h) - 48px); overflow-y: auto; }
-.toc p { margin: 0 0 10px; font-weight: 600; color: var(--ink-2); }
-.toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
-.toc a { display: block; padding: 5px 0 5px 14px; margin-left: -1px; border-left: 2px solid transparent; color: var(--muted); text-decoration: none; }
+.toc { position: sticky; top: calc(var(--bar-h) + 32px); align-self: start; font-size: 16px; line-height: 1.35; max-height: calc(100vh - var(--bar-h) - 48px); overflow-y: auto; scrollbar-width: thin; }
+.toc p { margin: 0 0 8px; font-family: var(--font-display); font-weight: 650; }
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0; }
+.toc a { display: block; padding: 4px 0 4px 12px; border-left: 4px solid transparent; color: var(--muted); text-decoration: none; }
 .toc a:hover { color: var(--ink); }
-.toc a.on { color: var(--ink); border-left-color: var(--accent); font-weight: 500; }
+.toc a.on { color: var(--ink); border-left-color: var(--ink); }
 @media (max-width: 960px) { .toc { display: none; } }
-.toc-m { display: none; margin: 0 0 28px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; font-size: .95rem; }
-.toc-m summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.toc-m { display: none; margin: 0 0 28px; background: var(--glass); padding: 10px 14px; font-size: 17px; }
+.toc-m summary { cursor: pointer; font-weight: 600; }
 .toc-m ol { margin: 8px 0 2px; padding-left: 20px; }
 @media (max-width: 960px) { .toc-m { display: block; } }
 
-article { min-width: 0; }
-article > * , section > * { max-width: 68ch; }
+main { min-width: 0; }
+article > :not(section), section > * { max-width: 68ch; }
 article > figure, section > figure, section > .wide, section > .tablewrap { max-width: 100%; }
-h1 { font-family: var(--font-display); font-weight: 650; font-size: clamp(2.2rem, 1.6rem + 2.4vw, 3.1rem); letter-spacing: -0.025em; line-height: 1.05; margin: 0 0 16px; }
-.lede { font-size: 1.22rem; line-height: 1.5; color: var(--ink-2); margin: 0 0 28px; max-width: 54ch; }
-h2 { font-family: var(--font-display); font-weight: 650; font-size: 1.75rem; letter-spacing: -0.015em; line-height: 1.2; margin: 64px 0 14px; text-wrap: balance; }
-h3 { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem; letter-spacing: -0.005em; line-height: 1.3; margin: 32px 0 8px; }
+h1 { font-family: var(--font-display); font-weight: 650; font-size: clamp(2.3rem, 1.7rem + 2.4vw, 3.3rem); letter-spacing: -0.01em; line-height: 1.05; margin: 0 0 14px; }
+.lede { font-size: 1.28rem; line-height: 1.42; margin: 0 0 30px; max-width: 52ch; }
+h2 { font-family: var(--font-display); font-weight: 650; font-size: 1.8rem; line-height: 1.15; margin: 68px 0 12px; padding-top: 14px; border-top: 4px solid var(--ink); text-wrap: balance; }
+h3 { font-family: var(--font-display); font-weight: 650; font-size: 1.24rem; line-height: 1.25; margin: 34px 0 6px; }
+h4 { margin: 24px 0 4px; }
 h2 a.self, h3 a.self { color: inherit; text-decoration: none; }
-h2 a.self:hover::after, h3 a.self:hover::after { content: " #"; color: var(--muted); font-weight: 500; }
+h2 a.self:hover, h3 a.self:hover { text-decoration: underline; }
 p, ul, ol, dl { margin: 0 0 16px; }
 ul, ol { padding-left: 22px; }
 li { margin: 0 0 6px; }
 li::marker { color: var(--muted); }
 strong { font-weight: 600; }
-code { font-family: var(--font-mono); font-size: .86em; background: var(--sunk); padding: 1px 5px; border-radius: 3px; }
-.ui { font-weight: 600; color: var(--ink); white-space: nowrap; }
-dl.terms dt { font-weight: 600; margin-top: 12px; }
-dl.terms dd { margin: 2px 0 0; color: var(--ink-2); }
+code { font-family: var(--font-mono); font-size: .84em; background: var(--sunk); padding: 1px 5px; border-radius: 2px; overflow-wrap: anywhere; }
+.ui { font-weight: 600; }
+@media (min-width: 721px) { .ui { white-space: nowrap; } }
+@media (max-width: 460px) { .nav { display: none; } }
+dl.terms dt { font-weight: 600; margin-top: 14px; }
+dl.terms dd { margin: 0; color: var(--ink-2); }
 .steps { counter-reset: s; list-style: none; padding: 0; }
-.steps > li { counter-increment: s; position: relative; padding-left: 44px; margin-bottom: 14px; }
-.steps > li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-family: var(--font-display); font-weight: 650; font-size: .95rem; display: grid; place-items: center; }
+.steps > li { counter-increment: s; position: relative; padding-left: 34px; margin-bottom: 14px; }
+.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; font-family: var(--font-display); font-weight: 650; font-size: 1.35rem; line-height: 1.15; color: var(--muted); }
 figure { margin: 24px 0 28px; }
 .zoom { display: block; cursor: zoom-in; }
-figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
-figcaption { font-size: .9rem; line-height: 1.5; color: var(--muted); margin-top: 10px; max-width: 72ch; }
-.note { background: var(--accent-soft); border-radius: 6px; padding: 12px 16px; margin: 0 0 18px; }
-.note.warn { background: var(--warn-soft); color: var(--warn); }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--surface); }
+figcaption { font-size: .92rem; line-height: 1.45; color: var(--muted); margin-top: 8px; max-width: 72ch; }
+.note { border-left: 4px solid var(--muted); background: var(--glass); padding: 10px 16px; margin: 0 0 18px; }
+.note.warn { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
 .note.warn a { color: inherit; }
 .note p:last-child { margin-bottom: 0; }
-.tablewrap { overflow-x: auto; margin: 0 0 20px; }
-table { border-collapse: collapse; font-size: .92rem; line-height: 1.45; min-width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
-th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-th { background: var(--sunk); font-weight: 600; color: var(--ink-2); }
-tr:last-child td { border-bottom: 0; }
-td.n { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
-th.n { text-align: right; }
+.tablewrap { overflow-x: auto; margin: 0 0 22px; }
+table { border-collapse: collapse; font-size: .94rem; line-height: 1.4; min-width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: 7px 18px 7px 0; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; border-bottom-color: var(--ink); }
+td.n, th.n { text-align: right; }
 td code, th code { white-space: nowrap; }
-blockquote.cite { margin: 0 0 14px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; font-size: .95rem; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start; }
+blockquote.cite { margin: 0 0 14px; padding: 12px 16px; background: var(--glass); font-size: .96rem; display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start; }
 blockquote.cite p { margin: 0; }
-button.copy { font: inherit; font-size: .8rem; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 4px; padding: 3px 10px; cursor: pointer; }
-button.copy:hover { border-color: var(--accent); }
-details.faq { border-top: 1px solid var(--line); padding: 12px 0; max-width: 68ch; }
+button.copy { font-family: var(--font-display); font-size: .9rem; font-weight: 600; border: 1px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 3px; padding: 4px 10px; cursor: pointer; }
+button.copy:hover { background: var(--line); }
+details.faq { border-top: 1px solid var(--line); padding: 10px 0; max-width: 68ch; }
 details.faq:last-of-type { border-bottom: 1px solid var(--line); }
 details.faq summary { cursor: pointer; font-weight: 600; }
-details.faq summary::marker { color: var(--accent); }
 details.faq p { margin: 8px 0 0; color: var(--ink-2); }
-.refs { font-size: .92rem; color: var(--ink-2); padding-left: 0; list-style: none; }
+.refs { font-size: .94rem; color: var(--ink-2); padding-left: 0; list-style: none; }
 .refs li { padding-left: 24px; text-indent: -24px; }
 
 /* The worked example: the "tail colour" problem drawn as a matrix and two trees */
-.example { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.example { border-block: 1px solid var(--ink); padding: 20px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .example .trees { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; }
-@media (max-width: 640px) { .example .trees { grid-template-columns: minmax(0, 1fr); } .example { padding: 14px; } }
-.example h4 { font-family: var(--font-display); font-weight: 600; font-size: 1.02rem; margin: 0 0 2px; }
-.example .sub { font-size: .86rem; color: var(--muted); margin: 0 0 8px; line-height: 1.4; }
+@media (max-width: 640px) { .example .trees { grid-template-columns: minmax(0, 1fr); } }
+.example h4 { font-family: var(--font-display); font-weight: 650; font-size: 1.06rem; margin: 0 0 2px; }
+.example .sub { font-size: .9rem; color: var(--muted); margin: 0 0 8px; line-height: 1.4; }
 .example .trees svg { display: block; width: 100%; max-width: 360px; height: auto; overflow: visible; }
 .example svg.swatch { display: inline-block; flex: none; }
-.example table { font-size: .86rem; }
-.example td.c { font-family: var(--font-mono); white-space: nowrap; }
-@media (max-width: 640px) { .example th, .example td { padding: 6px 8px; } }
-.example .key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .86rem; color: var(--ink-2); }
+.example table { font-size: .9rem; }
+.example td.c { white-space: nowrap; }
+@media (max-width: 640px) { .example th, .example td { padding: 6px 10px 6px 0; } }
+.example .key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .9rem; color: var(--ink-2); }
 .example .key span { display: inline-flex; align-items: center; gap: 6px; }
 .swatch { display: inline-block; vertical-align: -1px; }
-.win { font-weight: 600; color: var(--ink); }
-footer { max-width: 1280px; margin: 0 auto; padding-top: 16px; padding-bottom: 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; line-height: 1.5; }
+.win { font-weight: 600; }
+footer { padding-top: 16px; padding-bottom: 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; line-height: 1.5; }
 footer p { margin: 0 0 4px; max-width: 100ch; }
 @media print { .appbar, .toc, .toc-m, button.copy { display: none; } .page { display: block; } body { background: #fff; } }
-pre { background: var(--sunk); border-radius: 4px; padding: 10px 12px; overflow-x: auto; font-size: .85rem; margin: 8px 0; }
-pre code { background: none; padding: 0; }
+pre { background: var(--sunk); padding: 10px 12px; overflow-x: auto; font-size: .88rem; margin: 8px 0; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
 </style>
 
 <header class="appbar">
   <div class="in gutter">
-    <p class="brand"><a href="{{APP}}">Open<span>Clade</span></a></p>
+    <p class="brand"><a href="{{APP}}"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="square" aria-hidden="true"><path d="M21 4H5v12h7" stroke="currentColor"/><path d="M21 12h-9v8" stroke="var(--s1)"/><path d="M21 20h-9" stroke="var(--s0)"/></svg>OpenClade</a></p>
     <nav aria-label="Main">
       <ul class="nav">
-        <li class="opt"><a href="{{APP}}">Analyse</a></li>
         <li><a href="{{DOCS}}" aria-current="page">User guide</a></li>
         <li class="opt"><a href="#cite">How to cite</a></li>
         <li class="opt"><a href="https://github.com/kk25081998/openclade">Source code</a></li>
@@ -180,7 +181,7 @@ pre code { background: none; padding: 0; }
     </ol>
   </nav>
 
-  <article>
+  <main><article>
     <h1>User guide</h1>
     <p class="lede">OpenClade finds the most parsimonious trees for a morphological character matrix, in your browser. This guide covers each step, from loading a matrix to writing up the results.</p>
 
@@ -212,14 +213,14 @@ pre code { background: none; padding: 0; }
       <figure>
         <a href="img/app-overview.webp" class="zoom" title="Open the screenshot at full size"><picture>
           <source srcset="img/app-overview-dark.webp" media="(prefers-color-scheme: dark)">
-          <img src="img/app-overview.webp" width="1440" height="900" alt="The OpenClade app after the example analysis. On the left, numbered panels: 1 Load a matrix, 2 Choose settings, 3 Run. On the right, the results: tree length 79, 5 shortest trees, consistency and retention indices, and the strict consensus tree with bootstrap values.">
+          <img src="img/app-overview.webp" width="1440" height="900" alt="The OpenClade app after the example analysis. On the left, three numbered steps: load a matrix, choose settings, run. On the right, the result: 5 shortest trees of 79 steps, and the strict consensus tree with bootstrap values beside the matrix, one row per taxon and one coloured column per character.">
         </picture></a>
-        <figcaption>The app after its example analysis. Steps 1 to 3 are on the left; the results fill the rest of the page. Use <span class="ui">Hide settings</span> to give the results the full width. Select the picture to see it at full size.</figcaption>
+        <figcaption>The app after its example analysis. Steps 1 to 3 are on the left; the tree and the matrix it was made from share the rest of the page. Use <span class="ui">Hide settings</span> to give the results the full width. Select the picture to see it at full size.</figcaption>
       </figure>
       <ol class="steps">
-        <li><strong>Load a matrix.</strong> Drop a NEXUS or TNT file onto step 1, or choose a published example to try things out. Matrices downloaded from MorphoBank load as they are.</li>
-        <li><strong>Check the summary.</strong> Step 1 then shows the number of taxa and characters, and warns about anything odd in the file, such as a row with too few characters.</li>
-        <li><strong>Choose settings.</strong> The defaults suit a first look: gaps as inapplicable, equal weights, a Standard search and 100 bootstrap replicates. Choose the taxon to root the tree on. If the file orders, weights or excludes characters, those settings are already filled in.</li>
+        <li><strong>Load a matrix.</strong> Open a NEXUS or TNT file, drop one anywhere on the page, or choose a published example to try things out. Matrices downloaded from MorphoBank load as they are.</li>
+        <li><strong>Check the summary.</strong> Step 1 then shows the number of taxa and characters, and warns about anything odd in the file, such as a row with too few characters. The matrix itself appears in grey, in the order of the file.</li>
+        <li><strong>Choose settings.</strong> Each line of step 2 shows a setting and its current value; click a line to change it. The defaults suit a first look: gaps as inapplicable, equal weights, a Standard search and 100 bootstrap replicates. Choose the taxon to root the tree on. If the file orders, weights or excludes characters, those settings are already filled in.</li>
         <li><strong>Press Run analysis.</strong> Results appear on the right as soon as the search finishes. The tabs show the tree, per-character statistics, the changes on each branch, a comparison of analyses, a check of the matrix, exports and a methods paragraph.</li>
       </ol>
       <p>Your matrix stays on your computer. The page reads the file in the browser and runs the analysis there; nothing is uploaded. Nothing is saved either, so download what you need before you close the tab. The <a href="#saved">analysis file</a> in the Export tab holds the matrix, the settings and the result in one file that opens here again.</p>
@@ -245,7 +246,7 @@ pre code { background: none; padding: 0; }
         <dt>TNT (<code>.tnt</code>, <code>.ss</code>)</dt>
         <dd>An <code>xread</code> command, including matrices split into blocks with <code>&amp;</code>.</dd>
       </dl>
-      <p>You can also paste matrix text into step 1 with <span class="ui">Paste matrix text instead</span>.</p>
+      <p>You can also paste matrix text into step 1 with <span class="ui">Paste text</span>.</p>
       <h3 id="cells"><a class="self" href="#cells">How cells are read</a></h3>
       <div class="tablewrap"><table>
         <thead><tr><th>In the file</th><th>Meaning</th><th>How OpenClade treats it</th></tr></thead>
@@ -420,7 +421,7 @@ pre code { background: none; padding: 0; }
     <section aria-labelledby="outgroup">
       <h2 id="outgroup"><a class="self" href="#outgroup">Rooting the tree</a></h2>
       <p>The length of a tree does not depend on where it is rooted. So the outgroup does not change which trees are shortest; it changes how they are drawn, and which groups count as clades in the consensus trees and support values.</p>
-      <p>Choose a taxon outside the group you are studying under <span class="ui">Root the tree on (outgroup)</span>.</p>
+      <p>Choose a taxon outside the group you are studying under <span class="ui">Outgroup</span> in step 2.</p>
       <p>If you have several outgroup taxa, choose the most distant one there, open <span class="ui">More than one outgroup taxon</span> and select the others. Trees are then drawn with the root between the outgroup and the rest. If the outgroup taxa do not sit together in a tree, that tree is rooted on the first one alone and the legend says so. Tick <span class="ui">Require the other taxa (the ingroup) to form a clade</span> to search only among trees in which they do; that is a <a href="#constraints">constraint</a>, and it can make the trees longer.</p>
     </section>
 
@@ -449,7 +450,7 @@ pre code { background: none; padding: 0; }
       <p>The minimum is there because a few replicates in a row can all stop at the same local optimum. On one test matrix (Aguado 2009), OpenClade 0.2 stopped after 12 replicates, 5 of which had found the same length, with two different seeds. Both were one step too long. The best length must be found many times because a group of trees that only 5% of the successful replicates reach is missed one time in five after 30 of them, and one time in thirteen after 50.</p>
       <p>Above 150 taxa, where each replicate takes longer, fewer are asked for: at 300 taxa, half the numbers in the first two columns. Trees of more than 60 taxa are searched one region at a time.</p>
       <h3 id="constraints"><a class="self" href="#constraints">Constraints</a></h3>
-      <p>Under <span class="ui">More settings</span>, a constraint limits the search to trees with, or without, a group. Write one group per line, with taxon names separated by commas:</p>
+      <p>Under <span class="ui">Constraints</span> in step 2, a constraint limits the search to trees with, or without, a group. Write one group per line, with taxon names separated by commas:</p>
       <pre><code>Taxon A, Taxon B, Taxon C
 not: Taxon D, Taxon E</code></pre>
       <p>The first line keeps only trees in which A, B and C form a clade. The second keeps only trees in which D and E do not form a clade on their own. Comparing the length of the best constrained tree with the unconstrained length tells you how many extra steps a hypothesis costs. Groups that must form clades have to be compatible with each other: nested or separate, not overlapping.</p>
@@ -488,6 +489,7 @@ not: Taxon D, Taxon E</code></pre>
     <section aria-labelledby="results">
       <h2 id="results"><a class="self" href="#results">Reading the results</a></h2>
       <h3 id="numbers"><a class="self" href="#numbers">The summary numbers</a></h3>
+      <p>The heading gives the number of shortest trees and their length. The line below it gives the rest.</p>
       <dl class="terms">
         <dt>Tree length (steps)</dt><dd>The number of character-state changes on the shortest trees found, counting weights. Only comparable between analyses of the same matrix with the same settings.</dd>
         <dt>Fit (implied weights)</dt><dd>Shown under implied weights: the quantity the search minimised. The length in steps of tree 1 is shown beside it.</dd>
@@ -497,11 +499,12 @@ not: Taxon D, Taxon E</code></pre>
         <dt>Search time</dt><dd>How long the tree search took, not counting branch support.</dd>
       </dl>
       <h3 id="tree"><a class="self" href="#tree">The tree</a></h3>
-      <p><span class="ui">Tree shown</span> switches between the strict consensus (clades found in every shortest tree), the majority-rule consensus (clades in more than half of them, labelled with that percentage) and each single tree. When branch support was run, resampling values are drawn above branches and Bremer values below. <span class="ui">Node numbers</span> labels the internal nodes with the numbers used in the <a href="#synapomorphies">Synapomorphies</a> tab. <span class="ui">Save figure</span> saves the tree as shown, as SVG or PDF (vector, for Inkscape or Illustrator) or as a PNG image at three times screen resolution.</p>
-      <p><span class="ui">Colour by character</span> shows how one character changes on a single tree. If a consensus is showing, the view switches to tree 1.</p>
+      <p><span class="ui">Tree shown</span> switches between the strict consensus (clades found in every shortest tree), the majority-rule consensus (clades in more than half of them, labelled with that percentage) and each single tree. When branch support was run, resampling values are drawn above branches and Bremer values below. <span class="ui">Node numbers</span> labels the internal nodes with the numbers used in the <a href="#synapomorphies">Synapomorphies</a> tab. <span class="ui">Save figure</span> saves what is shown, as SVG or PDF (vector, for Inkscape or Illustrator) or as a PNG image at three times screen resolution.</p>
+      <p>The matrix stands beside the tree, one row per taxon and one column per character. Each colour is a character state, a dash is a gap and a blank is unknown. State 0 is drawn paler, so that the other states stand out. Untick <span class="ui">Matrix</span> to give the tree the full width; a saved figure includes the matrix only when it is shown.</p>
+      <p><span class="ui">Colour by character</span> shows how one character changes on a single tree. You can also click a column of the matrix, or select the matrix and use the left and right arrow keys to go through the characters one by one. If a consensus is showing, the view switches to tree 1.</p>
       <figure>
-        <img src="img/tree-mapping.webp" width="788" height="749" alt="A tree from the Vinther et al. 2008 example coloured by one character. Coloured dots at tips and nodes show states 0 and 1, and short black bars labelled 0 to 1 mark the branches where the state changes." loading="lazy">
-        <figcaption>One character mapped on tree 1. Coloured dots are states; a split dot means more than one state is equally good at that node; a hollow ring means the character is inapplicable there; a dashed ring means missing data. Bars labelled a→b mark changes. This is one of the most parsimonious reconstructions.</figcaption>
+        <img src="img/tree-mapping.webp" width="820" height="679" alt="A tree from the Vinther et al. 2008 example with its branches coloured by the states of one character. The column of that character is outlined in the matrix beside the tree, and short black bars mark the branches where the state changes." loading="lazy">
+        <figcaption>One character mapped on tree 1. Branches and dots take the colour of the state; a grey branch or a split dot means more than one state is equally good there; a hollow ring means the character does not apply; a dashed ring means missing data. Black bars labelled a→b mark changes. This is one of the most parsimonious reconstructions.</figcaption>
       </figure>
       <h3 id="characters"><a class="self" href="#characters">The Characters tab</a></h3>
       <p>One row per character: how it is scored (Fitch or the inapplicable algorithm, ordered or not), its weight, the steps it needs on tree 1, its consistency index (CI) and retention index (RI) and, under implied weights, its cost. Excluded characters are greyed. A character with many steps and a low CI changes back and forth on the tree. That can be real homoplasy, but it is also worth checking how the character was scored. Click a row to colour the tree by that character.</p>
@@ -541,7 +544,7 @@ not: Taxon D, Taxon E</code></pre>
         <li>downloads, including a consensus tree with each clade labelled by the number of analyses that recover it, and a paragraph for your methods and results that you can copy.</li>
       </ul>
       <figure>
-        <img src="img/gap-comparison.webp" width="788" height="1054" alt="The Robustness tab for the Vinther et al. 2008 example after comparing gap treatments. A headline gives the number of clades found under all three treatments. A table lists tree length, trees found and consensus size for each treatment. Below, a strict consensus tree with red branches where clades depend on the treatment." loading="lazy">
+        <img src="img/gap-comparison.webp" width="820" height="1115" alt="The Robustness tab for the Vinther et al. 2008 example after comparing gap treatments. A headline gives the number of clades found under all three treatments. A table lists tree length, trees found and consensus size for each treatment. Below, a strict consensus tree with red branches where clades depend on the treatment." loading="lazy">
         <figcaption>The comparison of gap treatments for the Vinther et al. (2008) example. Squares on a red branch are filled for each treatment that recovers the clade.</figcaption>
       </figure>
       <div class="note warn"><p>Differences can also come from an incomplete search. If an analysis reaches its time limit or the trees to keep, the tab says so. Raise the limits under <span class="ui">More settings</span> and run the comparison again before you report it.</p></div>
@@ -568,7 +571,7 @@ not: Taxon D, Taxon E</code></pre>
 
     <section aria-labelledby="export">
       <h2 id="export"><a class="self" href="#export">Exporting and saving</a></h2>
-      <p>Every block in the Export tab has <span class="ui">Download</span> and <span class="ui">Copy</span> buttons.</p>
+      <p>Every file in the Export tab can be downloaded or copied; <span class="ui">View</span> shows its text.</p>
       <div class="tablewrap"><table>
         <thead><tr><th>Export</th><th>Use it for</th></tr></thead>
         <tbody>
@@ -581,7 +584,7 @@ not: Taxon D, Taxon E</code></pre>
           <tr><td>R script for TreeSearch</td><td>Re-scores up to 50 of the trees in the TreeSearch package and prints its lengths beside OpenClade's. A way for you, or a reviewer, to check the result with independent software.</td></tr>
           <tr><td>MrBayes file</td><td>The same matrix, ordered characters, outgroup and constraints, ready for a Bayesian analysis under the Mk model. MrBayes has no character weights and reads gaps as missing.</td></tr>
           <tr><td>TNT script</td><td>Repeating the search in TNT, with ordered characters, weights, inactive characters and implied weighting set. TNT reads gaps as missing data, so lengths can differ from an inapplicable analysis.</td></tr>
-          <tr><td>Tree figure (SVG, PNG, PDF)</td><td>The tree as shown in the Tree tab. SVG is in the Export tab; all three are under <span class="ui">Save figure</span> above the tree.</td></tr>
+          <tr><td>Tree figure (SVG, PNG, PDF)</td><td>What the Tree tab shows: the tree, and the matrix if it is ticked and not too large to save. SVG is in the Export tab; all three are under <span class="ui">Save figure</span> above the tree.</td></tr>
           <tr><td>Synapomorphy list, coding check, clade tables</td><td>Tab-separated tables in their own tabs; they open in Excel or R.</td></tr>
           <tr><td>Methods text</td><td>A paragraph for your methods section with your exact settings. Check it before you submit.</td></tr>
         </tbody>
@@ -590,7 +593,7 @@ not: Taxon D, Taxon E</code></pre>
       <p>A link can open OpenClade with a matrix and settings already in place. The Export tab makes two kinds:</p>
       <dl class="terms">
         <dt>Copy link to the file</dt>
-        <dd>For a matrix that is on the web, for example in a data repository. The link holds the address of the file, and your browser fetches it when the link is opened. You can open a matrix from an address yourself in step 1, under <span class="ui">Open from a web address</span>. The site that holds the file must allow other pages to read it; files on GitHub can be opened this way. If a site does not allow it, the page says so and gives a download link.</dd>
+        <dd>For a matrix that is on the web, for example in a data repository. The link holds the address of the file, and your browser fetches it when the link is opened. You can open a matrix from an address yourself in step 1, under <span class="ui">Open a web address</span>. The site that holds the file must allow other pages to read it; files on GitHub can be opened this way. If a site does not allow it, the page says so and gives a download link.</dd>
         <dt>Copy link with the matrix in it</dt>
         <dd>The matrix itself is compressed into the link. Nothing needs to be on the web, but the link is long: one of 62 taxa and 242 characters gives about 15,000 characters. Some mail programs cut long links.</dd>
       </dl>
@@ -610,7 +613,7 @@ not: Taxon D, Taxon E</code></pre>
       </table></div>
       <p>The page asks nothing and stores nothing. It shows the settings it took from the link, and you can change them before you run the analysis.</p>
       <h3 id="saved"><a class="self" href="#saved">Saving an analysis so that it can be run again</a></h3>
-      <p>The analysis file holds the text of your matrix, every setting, the random seed, the version of OpenClade and the result: the score and every tree. Drop it on step 1, in place of a matrix, and the matrix and settings are restored. <span class="ui">Run it again and compare</span> repeats the search and reports whether it found the same score and the same set of trees.</p>
+      <p>The analysis file holds the text of your matrix, every setting, the random seed, the version of OpenClade and the result: the score and every tree. Open it in step 1, in place of a matrix, and the matrix and settings are restored. <span class="ui">Run it again and compare</span> repeats the search and reports whether it found the same score and the same set of trees.</p>
       <p>Because a search does not depend on the computer or on the number of cores, a reviewer who opens your file should get exactly your result. Two things can prevent that, and both are reported: a search that reached its time limit, and a different version of OpenClade. Each released version stays available at its own address, <code>kartikkhosa.com/openclade/v/</code> followed by the version number, and the page names the address to use when a file was made with another version. The file contains your matrix, so treat it like your data.</p>
     </section>
 
@@ -702,7 +705,7 @@ not: Taxon D, Taxon E</code></pre>
         <dt>Newick</dt><dd>A text format for trees, with nested brackets: <code>(A,(B,C));</code>.</dd>
       </dl>
     </section>
-  </article>
+  </article></main>
 </div>
 
 <footer class="gutter">

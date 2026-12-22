@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 (not yet released)
+
+A new interface. The searches and their results are the same as in 0.4.0.
+
+- **The matrix is shown beside the tree**, one row per taxon and one coloured column per character, with gaps as dashes. Click a column, or use the arrow keys, to colour the tree by that character. Hovering over a cell names the character, the taxon and the state.
+- **A chosen character now colours the branches** of the tree, not only the nodes.
+- **Saved figures include the matrix** when it is shown (SVG, PNG and PDF).
+- **Every setting is one line with its current value**, so all of them can be read at once. Click a line to change it.
+- The result is stated in words, and the tree starts higher on the page and uses its full width.
+- A loaded matrix is shown at once, before any analysis. A file can be dropped anywhere on the page.
+- Exports are a list, with the text of each file shown on request.
+- State colours were chosen again, so that readers with colour-blindness can tell neighbouring states apart more easily.
+- Large matrices load much faster. The data check compared every pair of characters taxon by taxon, which froze the page for more than a minute on a matrix of 86 taxa and 4,541 characters; it now takes about a second, with the same results.
+- The user guide no longer scrolls sideways on a phone.
+- The fonts are part of the page. It no longer asks Google for them, and it looks the same without a connection.
+
 ## 0.4.0 (2026-12-22)
 
 ### Hierarchical characters

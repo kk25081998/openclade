@@ -47,7 +47,7 @@ async function waitFor(fn, ms = 120000) { const t0 = Date.now(); while (Date.now
   check('example loaded', /Vinther/.test($('dataInfo').textContent));
   check('example notice shown on first visit', !$('welcome').hidden);
   check('top bar links to the user guide in a new tab', /kartikkhosa\.com\/openclade\/docs\/$/.test(doc.querySelector('.nav a[target]').href) && doc.querySelector('.nav a[target]').target === '_blank');
-  check('data summary lists taxa and characters', /Taxa\s*23/.test($('dataInfo').textContent) && /Characters\s*57/.test($('dataInfo').textContent), $('dataInfo').textContent);
+  check('data summary lists taxa and characters', /23 taxa, 57 characters/.test($('dataInfo').textContent), $('dataInfo').textContent);
   const ok = await waitFor(() => /Finished/.test($('progText').textContent));
   check('example analysis finished', ok, $('progText').textContent);
   console.log('   ', $('progText').textContent);

@@ -1,440 +1,513 @@
 <title>OpenClade</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>{{FONTS}}</style>
 <style>
-/* Layout: a bench. The setup column (load, choose, run) stays in view on the left with Run pinned to
-   its foot; the tree is the specimen and gets the rest of the width, or all of it with "Hide settings".
-   Stacks on phones. */
+/* Only the data is stained. A cleared specimen is colourless until Alcian blue and Alizarin red pick out what
+   matters: here the page is black, white and glass-grey, and colour means a character state (--s0 to --s7,
+   named after histological stains), a link or a warning. The tree and its matrix share one set of rows and are
+   the only large thing on the page. Settings are one line each with their current value, so all of them can be
+   read at once. Dark mode is a radiograph: white on black. */
 :root {
-  --bg: #f3f5f3;
-  --surface: #ffffff;
-  --sunk: #e9eeeb;
-  --ink: #16201b;
-  --ink-2: #33403a;
-  --muted: #586560;
-  --line: #d3dbd6;
-  --accent: #1b5a61;
-  --accent-ink: #ffffff;
-  --accent-soft: #dcebec;
-  --warn: #7a4f00;
-  --warn-soft: #fbefd5;
-  --bad: #a3271c;
-  --bad-soft: #f8dfdb;
-  --good: #1f6b3a;
-  --na: #8f9a95;
-  --s0: #0072b2; --s1: #d55e00; --s2: #009e73; --s3: #cc79a7; --s4: #56b4e9; --s5: #e69f00; --s6: #6b4fbb; --s7: #3d3d3d;
-  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Instrument Sans", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --r: 6px;
-  --bar-h: 56px;
+  --bg: #ffffff; --surface: #ffffff; --glass: #e9eced; --sunk: #e9eced; --press: #d9dee0;
+  --ink: #000000; --ink-2: #2b2f31; --muted: #565c60; --line: #c9cfd2;
+  --accent: #006a85; --accent-soft: #dff0f5; --key: #000000; --key-ink: #ffffff; --key-over: #34393c;
+  --warn: #6b4700; --warn-soft: #fdf0cc; --bad: #a32a12; --bad-soft: #fbe9e4; --good: #1d6b3a; --na: #7d868b;
+  /* Alcian blue, Alizarin red, Orange G, Gentian violet, Methyl green, Eosin, Bismarck brown, Picric yellow */
+  --s0: #0088a8; --s1: #c4123f; --s2: #e08a00; --s3: #5b35a8; --s4: #2e9e5f; --s5: #ee86ab; --s6: #8f4a0c; --s7: #8c9a00;
+  --font-display: "National Park", "Overpass", "Trebuchet MS", system-ui, sans-serif;
+  --font-body: "OpenClade Text", "Source Sans 3", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --r: 3px; --bar-h: 52px; --side-w: 348px; --pad: 24px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #111614; --surface: #18201d; --sunk: #0d1210; --ink: #e3ebe6; --ink-2: #c4d0ca; --muted: #98a59f; --line: #2a3530;
-    --accent: #78b9bf; --accent-ink: #0d1a1c; --accent-soft: #1d3436; --warn: #e3b450; --warn-soft: #33290f;
-    --bad: #f08a7e; --bad-soft: #3a1c18; --good: #7fcf98; --na: #6c7873;
-    --s0: #4fa9e8; --s1: #ff8a3d; --s2: #2fd1a0; --s3: #e79ccc; --s4: #9ad6f5; --s5: #f2c14e; --s6: #a993f0; --s7: #c9d1cd;
+    --bg: #000000; --surface: #000000; --glass: #15181a; --sunk: #15181a; --press: #2a2f32;
+    --ink: #ffffff; --ink-2: #dde2e4; --muted: #9aa2a7; --line: #363c40;
+    --accent: #5cc3e6; --accent-soft: #0d2a34; --key: #ffffff; --key-ink: #000000; --key-over: #cfd5d8;
+    --warn: #f0c35a; --warn-soft: #2f2509; --bad: #ff8f78; --bad-soft: #3a160e; --good: #7fd49a; --na: #7d868b;
+    --s0: #2fa4cf; --s1: #e8476a; --s2: #d98a1f; --s3: #8a5cf0; --s4: #35ab6b; --s5: #d8819f; --s6: #b5691c; --s7: #9aa81a;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #111614; --surface: #18201d; --sunk: #0d1210; --ink: #e3ebe6; --ink-2: #c4d0ca; --muted: #98a59f; --line: #2a3530;
-  --accent: #78b9bf; --accent-ink: #0d1a1c; --accent-soft: #1d3436; --warn: #e3b450; --warn-soft: #33290f;
-  --bad: #f08a7e; --bad-soft: #3a1c18; --good: #7fcf98; --na: #6c7873;
-  --s0: #4fa9e8; --s1: #ff8a3d; --s2: #2fd1a0; --s3: #e79ccc; --s4: #9ad6f5; --s5: #f2c14e; --s6: #a993f0; --s7: #c9d1cd;
+  --bg: #000000; --surface: #000000; --glass: #15181a; --sunk: #15181a; --press: #2a2f32;
+  --ink: #ffffff; --ink-2: #dde2e4; --muted: #9aa2a7; --line: #363c40;
+  --accent: #5cc3e6; --accent-soft: #0d2a34; --key: #ffffff; --key-ink: #000000; --key-over: #cfd5d8;
+  --warn: #f0c35a; --warn-soft: #2f2509; --bad: #ff8f78; --bad-soft: #3a160e; --good: #7fd49a; --na: #7d868b;
+  --s0: #2fa4cf; --s1: #e8476a; --s2: #d98a1f; --s3: #8a5cf0; --s4: #35ab6b; --s5: #d8819f; --s6: #b5691c; --s7: #9aa81a;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
-a { color: var(--accent); }
-.gutter { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.45; }
+a { color: var(--accent); text-underline-offset: 2px; text-decoration-thickness: 1px; }
+p, h2, dl, dd { margin: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible, .seg label:focus-within, .sr:focus-visible + .btn { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gutter { padding-left: max(var(--pad), env(safe-area-inset-left, 0px)); padding-right: max(var(--pad), env(safe-area-inset-right, 0px)); }
 
 /* top bar */
-.appbar { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
-.appbar .in { max-width: 1680px; margin: 0 auto; height: var(--bar-h); display: flex; align-items: center; gap: 28px; }
-.brand { font-family: var(--font-display); font-weight: 650; font-size: 1.45rem; letter-spacing: -0.02em; margin: 0; line-height: 1; }
-.brand a { color: var(--ink); text-decoration: none; }
-.brand span { color: var(--accent); }
-.nav { display: flex; gap: 4px; align-items: center; margin: 0; padding: 0; list-style: none; }
-.nav a { display: block; padding: 6px 10px; border-radius: 4px; color: var(--ink-2); text-decoration: none; font-weight: 500; font-size: .92rem; white-space: nowrap; }
-.nav a:hover { background: var(--sunk); color: var(--ink); }
-.nav a[aria-current="page"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
-.privacy { margin-left: auto; font-size: .82rem; color: var(--good); display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-.privacy::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; }
+.appbar { position: sticky; top: 0; z-index: 20; background: var(--glass); border-bottom: 1px solid var(--line); }
+.appbar .in { height: var(--bar-h); display: flex; align-items: center; gap: 26px; }
+.brand { font-family: var(--font-display); font-weight: 650; font-size: 1.5rem; letter-spacing: -0.005em; line-height: 1; margin: 0; }
+.brand a { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; }
+.brand svg { display: block; width: 22px; height: 22px; }
+.nav { display: flex; gap: 20px; margin: 0; padding: 0; list-style: none; }
+.nav a { color: var(--ink); text-decoration: none; white-space: nowrap; padding: 6px 0; }
+.nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.privacy { margin-left: auto; color: var(--muted); white-space: nowrap; }
 .privacy .short { display: none; }
-@media (max-width: 720px) {
-  .appbar .in { gap: 12px; }
-  .brand { font-size: 1.25rem; }
-  .privacy .long { display: none; }
-  .privacy .short { display: inline; }
-  .nav .opt { display: none; }
-  .nav a { padding: 6px 8px; }
-}
-@media (max-width: 420px) { .privacy { display: none; } }
 
-/* bench */
-.bench { max-width: 1680px; margin: 0 auto; padding-top: 20px; padding-bottom: 40px; display: grid; grid-template-columns: minmax(0, 372px) minmax(0, 1fr); gap: 24px; align-items: start; }
+/* bench: settings on glass at the left, the sheet with the results at the right */
+.bench { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); align-items: start; }
 body.wide .bench { grid-template-columns: minmax(0, 1fr); }
 body.wide .side { display: none; }
-.side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.setup { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-/* On wide screens the column stays in view: steps 1-2 scroll in their own region, step 3 (Run) never moves. */
+.side { background: var(--glass); display: flex; flex-direction: column; min-width: 0; }
+.setup { min-width: 0; }
+.part { padding: 14px var(--pad) 12px; }
+.part + .part { border-top: 1px solid var(--line); }
 @media (min-width: 901px) {
-  .side { position: sticky; top: calc(var(--bar-h) + 16px); max-height: calc(100vh - var(--bar-h) - 32px); }
-  .setup { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; position: relative; }
-  .setup::after { content: ""; position: sticky; bottom: 0; display: block; flex: none; height: 28px; margin-top: -42px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; opacity: 0; transition: opacity .15s; }
-  .setup.more-below::after { opacity: 1; }
-  .actions { flex: none; }
+  .side { position: sticky; top: calc(var(--bar-h) + 1px); height: calc(100vh - var(--bar-h) - 1px); border-right: 1px solid var(--line); }
+  .setup { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .actions { flex: none; border-top: 1px solid var(--line); }
 }
-@media (max-width: 900px) { .bench { grid-template-columns: minmax(0, 1fr); } }
-.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.1rem; margin: 0; letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 10px; text-wrap: balance; }
-h2 .step { font-family: var(--font-display); font-size: .82rem; font-weight: 650; color: var(--accent-ink); background: var(--accent); width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; transform: translateY(-1px); }
-label, .lbl { font-size: .86rem; font-weight: 600; color: var(--ink-2); }
-.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.fhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ask { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); color: var(--muted); font-size: .74rem; font-weight: 600; display: inline-grid; place-items: center; text-decoration: none; line-height: 1; }
-.ask:hover { border-color: var(--accent); color: var(--accent); }
-select, input[type=number], input[type=text], textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; width: 100%; }
-textarea { font-family: var(--font-mono); font-size: .78rem; min-height: 120px; resize: vertical; }
-select:focus-visible, input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible, .seg label:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+h2 { font-family: var(--font-display); font-weight: 650; font-size: 1.12rem; line-height: 1.2; display: flex; align-items: baseline; gap: 8px; }
+h2 .step { font-weight: 500; color: var(--muted); }
+h2.sub { display: block; line-height: 1.25; }
+
+/* controls */
+label, .lbl { font-weight: 600; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
-.row > .field { flex: 1 1 130px; min-width: 0; }
-button { font: inherit; font-weight: 600; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 14px; cursor: pointer; }
-button:hover { border-color: var(--accent); }
-button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-button.primary:hover { filter: brightness(1.08); }
-button:disabled { opacity: .5; cursor: default; }
-button.small { padding: 4px 10px; font-size: .8rem; }
-button.quiet { border-color: transparent; background: none; color: var(--accent); padding: 6px 8px; }
-button.quiet:hover { background: var(--sunk); }
-.drop { border: 1.5px dashed var(--line); border-radius: var(--r); padding: 10px 12px; text-align: center; color: var(--muted); font-size: .9rem; background: var(--bg); }
-.drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
-.drop strong { color: var(--ink); }
-.drop .pick { color: var(--accent); cursor: pointer; font-weight: 600; font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
-.seg label { font-size: .86rem; color: var(--ink); font-weight: 500; padding: 7px 4px; text-align: center; cursor: pointer; border-right: 1px solid var(--line); background: var(--bg); }
-.seg label:last-child { border-right: 0; }
+.row > .field { flex: 1 1 120px; }
+select, input[type=number], input[type=text], input[type=url], textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--na); border-radius: var(--r); padding: 6px 8px; width: 100%; min-width: 0; }
+textarea { font-family: var(--font-mono); font-size: .8rem; line-height: 1.5; min-height: 110px; resize: vertical; }
+textarea.short { min-height: 68px; }
+#hierarchy { min-height: 112px; }
+button, .btn { font-family: var(--font-display); font-weight: 600; font-size: .98rem; line-height: 1.3; border-radius: var(--r); border: 1px solid var(--ink); background: var(--bg); color: var(--ink); padding: 7px 14px; cursor: pointer; display: inline-block; text-align: center; }
+button:hover, .btn:hover { background: var(--press); }
+button.primary { background: var(--key); color: var(--key-ink); border-color: var(--key); font-size: 1.08rem; padding: 10px 16px; }
+button.primary:hover { background: var(--key-over); border-color: var(--key-over); }
+button:disabled { opacity: .4; cursor: default; background: none; }
+button.primary:disabled { background: var(--key); }
+button.small { padding: 4px 10px; font-size: .9rem; }
+button.quiet, .textbtn { border: 0; background: none; padding: 4px 0; font-family: var(--font-body); font-weight: 400; font-size: 1rem; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; cursor: pointer; text-align: left; }
+button.quiet:hover, .textbtn:hover { background: none; text-decoration-thickness: 2px; }
+button.quiet:disabled { color: var(--muted); text-decoration: none; opacity: 1; }
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--na); border: 1px solid var(--na); border-radius: var(--r); overflow: hidden; }
+.seg.two, .seg.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.seg label { font-weight: 400; padding: 6px 4px; text-align: center; cursor: pointer; background: var(--bg); }
+.seg label:hover { background: var(--press); }
+.seg label:has(input:checked) { background: var(--key); color: var(--key-ink); font-weight: 600; }
+.seg label:has(input:disabled) { color: var(--muted); cursor: not-allowed; text-decoration: line-through; background: var(--glass); }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
-.seg label:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
-.hint { font-size: .82rem; color: var(--muted); margin: 0; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { font-size: .8rem; padding: 3px 9px; border-radius: 999px; background: var(--sunk); color: var(--ink); font-variant-numeric: tabular-nums; }
-.chip b { font-weight: 500; color: var(--muted); }
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin: 0; }
-.facts div { background: var(--bg); padding: 4px 8px; min-width: 0; }
-.facts dt { font-size: .74rem; color: var(--muted); }
-.facts dd { margin: 0; font-weight: 600; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.check { display: inline-flex; gap: 7px; align-items: baseline; font-weight: 400; }
+input[type=checkbox] { accent-color: var(--ink); margin: 0; position: relative; top: 1px; }
+.inline { display: flex; align-items: center; gap: 8px; }
+.inline input { width: 90px; }
+.hint { font-size: .92rem; color: var(--muted); max-width: 72ch; }
+.help { font-size: .92rem; }
+.bad { color: var(--bad); }
+details summary { cursor: pointer; }
+
+/* step 1 */
+.openrow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+.openrow .btn { background: var(--key); color: var(--key-ink); border-color: var(--key); }
+.openrow .btn:hover { background: var(--key-over); }
+.drop .hint { margin-top: 6px; }
+.altload { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 4px; }
+.altload summary { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; list-style: none; padding: 3px 0; }
+.altload summary::-webkit-details-marker { display: none; }
+.altload details[open] { flex: 1 0 100%; }
+.altload .last { padding: 3px 0; }
+.altload .field { margin: 4px 0 8px; align-items: flex-start; }
+.loaded { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
+.dataset-name { font-weight: 650; font-size: 1.06rem; overflow-wrap: anywhere; line-height: 1.3; }
+.facts { line-height: 1.4; }
+.facts b { font-weight: 600; }
+.cite { font-size: .92rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.dropping::after { content: "Drop the file to open it"; position: fixed; inset: 10px; z-index: 50; display: grid; place-items: center; font: 650 2rem var(--font-display); background: color-mix(in srgb, var(--bg) 88%, transparent); border: 3px dashed var(--ink); border-radius: var(--r); pointer-events: none; }
 .msgs { display: flex; flex-direction: column; gap: 6px; }
-.msg { font-size: .84rem; padding: 7px 10px; border-radius: 4px; background: var(--warn-soft); color: var(--warn); }
-.msg.err { background: var(--bad-soft); color: var(--bad); }
-.dataset-name { font-weight: 600; overflow-wrap: anywhere; }
-.cite { font-size: .8rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.cmprow { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
-details.more { border-top: 1px solid var(--line); padding-top: 10px; }
-details summary { cursor: pointer; font-size: .88rem; color: var(--accent); font-weight: 600; }
-.actions { background: var(--surface); }
-.actions .runrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-.progress { display: flex; flex-direction: column; gap: 6px; }
-.bar { height: 6px; background: var(--sunk); border-radius: 3px; overflow: hidden; }
-.bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s; }
-#progText { color: var(--ink-2); }
+.msg, .note { padding: 7px 10px; border-left: 4px solid var(--warn); background: var(--warn-soft); color: var(--warn); font-size: .95rem; }
+.msg.err { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.msg.info, .note:not(.warn) { border-color: var(--na); background: var(--glass); color: var(--ink); }
+.side .msg.info { background: var(--bg); }
+.note { max-width: 84ch; }
+.msg a, .note a { color: inherit; }
+.saved { margin-top: 10px; background: var(--bg); border-left: 4px solid var(--na); padding: 9px 11px; font-size: .95rem; display: flex; flex-direction: column; gap: 8px; }
+.saved .ok { color: var(--good); font-weight: 600; }
+.saved .bad { font-weight: 600; }
+
+/* step 2: one line per setting, name and current value; open a line to change it */
+.sets { margin: 6px calc(-1 * var(--pad)) 0; }
+.setsline { display: none; }
+.set > summary { list-style: none; display: grid; grid-template-columns: 104px minmax(0, 1fr) 12px; gap: 10px; align-items: baseline; padding: 4px var(--pad); }
+.set > summary::-webkit-details-marker { display: none; }
+.set > summary::after { content: ""; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); justify-self: end; }
+.set[open] > summary::after { transform: translateY(1px) rotate(225deg); }
+.set > summary:hover { background: var(--press); }
+.set > summary .k { color: var(--muted); }
+.set > summary .v { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set > summary .v.bad { color: var(--bad); }
+.set[open] { background: var(--bg); border-block: 1px solid var(--line); margin-block: -1px; }
+.set[open] > summary { padding-top: 9px; }
+.set > .in { padding: 6px var(--pad) 16px; display: flex; flex-direction: column; gap: 9px; align-items: stretch; }
+.set .in > .check { align-self: flex-start; }
+.set details:not(.set) > summary { color: var(--accent); }
+
+/* step 3 */
+.actions .runrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
+.actions .also { display: flex; flex-direction: column; align-items: flex-start; margin-top: 6px; }
+.actions .also button, .actions .also .textbtn { padding: 2px 0; }
+.actions .also .textbtn { font-weight: 400; }
+.progress { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.bar { height: 5px; background: var(--press); overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .25s; }
+#progText { color: var(--ink); }
 
 /* results */
-.main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.reshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.reshead h2 { font-size: 1.3rem; }
-.reshead .what { color: var(--muted); font-size: .9rem; flex: 1 1 260px; min-width: 0; }
-.reshead .what b { color: var(--ink); font-weight: 600; }
-#resStatus { display: none; font-size: .88rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; }
-@media (max-width: 900px) { #resStatus:not(:empty) { display: block; } #wide { display: none; } }
-.notice { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: start; background: var(--accent-soft); border-radius: var(--r); padding: 12px 14px; }
-.notice p { margin: 0; max-width: 78ch; }
-.notice .t { font-weight: 600; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; min-width: 0; }
-.stat .v { font-family: var(--font-mono); font-size: 1.2rem; font-weight: 500; font-variant-numeric: tabular-nums; }
-.stat .k { font-size: .78rem; color: var(--muted); }
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 9px 12px; }
-.tabs button:hover { color: var(--ink); }
-.tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); }
-.intro { margin: 0; color: var(--ink-2); max-width: 80ch; font-size: .92rem; }
-.intro a { white-space: nowrap; }
-.toolbar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
-.toolbar .field { flex: 0 1 240px; min-width: 0; }
-.treebox { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#results { padding: 18px var(--pad) 40px; }
+.reshead { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 20px; align-items: start; }
+.reshead h1 { font-family: var(--font-display); font-weight: 650; margin: 0; font-size: clamp(1.55rem, 1.2rem + 1.1vw, 2.05rem); line-height: 1.12; text-wrap: balance; }
+.reshead .what { grid-column: 1; max-width: 100ch; }
+.reshead .what b { font-weight: 600; }
+.reshead #wide { grid-column: 2; grid-row: 1; padding-top: 8px; }
+#resStatus { display: none; background: var(--glass); padding: 8px 10px; }
+.notice { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; margin: -18px calc(-1 * var(--pad)) 0; padding: 8px var(--pad); background: var(--accent-soft); }
+.stats { display: flex; flex-wrap: wrap; gap: 2px 22px; }
+.stats:empty, #runNotes:empty { display: none; }
+.stat { display: inline-flex; gap: 6px; align-items: baseline; color: var(--muted); }
+.stat .v { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.stat[hidden] { display: none; }
+.tabs { display: flex; gap: 0 22px; border-bottom: 1px solid var(--ink); flex-wrap: wrap; margin-top: 4px; }
+.tabs button { border: 0; border-radius: 0; background: none; padding: 7px 0 6px; font-weight: 600; font-size: 1.05rem; color: var(--muted); border-bottom: 4px solid transparent; margin-bottom: 0; }
+.tabs button:hover { color: var(--ink); background: none; }
+.tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--ink); }
+.intro { max-width: 84ch; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.toolbar .field { flex-direction: row; align-items: center; gap: 8px; }
+.toolbar .field label { white-space: nowrap; font-weight: 400; color: var(--muted); }
+.toolbar select { width: auto; max-width: 270px; }
+#pane-tree .toolbar select { width: 158px; }
+#pane-tree.raw .toolbar { display: none; }
+.figbtns { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+.figbtns::before { content: "Save figure"; color: var(--muted); margin-right: 2px; }
+
+/* the plate: tree and matrix on the same rows */
+.plate { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.plate.with { grid-template-columns: auto minmax(0, 1fr); }
+.treebox { overflow-x: auto; min-width: 0; }
 .treebox svg { display: block; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .84rem; align-items: center; }
-.sw { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
-.charinfo { background: var(--accent-soft); border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-.charinfo .t { font-weight: 600; }
-.tablewrap { overflow: auto; max-height: 560px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
-table { border-collapse: collapse; width: 100%; font-size: .86rem; }
-th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.plate.with .treebox { overflow: visible; }
+.cells { position: relative; overflow-x: auto; overflow-y: hidden; min-width: 0; cursor: pointer; }
+.cells:focus-visible { outline-offset: -2px; }
+.cells canvas { position: sticky; left: 0; display: block; }
+.cells .wide-as { height: 0; }
+.cells i { position: absolute; top: 0; pointer-events: none; border: 2px solid var(--ink); display: none; }
+.cells i.over { border-width: 1px; border-color: var(--muted); }
+.celltip { position: fixed; z-index: 30; max-width: 320px; padding: 6px 9px; background: var(--key); color: var(--key-ink); font-size: .92rem; line-height: 1.35; border-radius: var(--r); pointer-events: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; color: var(--muted); }
+.legend:empty, #charInfo:empty { display: none; }
+.legend .st { color: var(--ink); }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
+.charinfo { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; }
+.charinfo .t { font-family: var(--font-display); font-weight: 650; font-size: 1.12rem; }
+
+/* tables */
+.tablewrap { overflow: auto; max-height: 72vh; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 14px 5px 0; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
 td.name { white-space: normal; min-width: 180px; }
-th { position: sticky; top: 0; background: var(--sunk); font-size: .8rem; font-weight: 600; color: var(--ink-2); z-index: 1; }
-td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+th { position: sticky; top: 0; background: var(--bg); font-weight: 600; z-index: 1; border-bottom: 1px solid var(--ink); }
+td.num, th.num { text-align: right; padding-left: 14px; }
 tbody tr { cursor: pointer; }
-tbody tr:hover { background: var(--bg); }
+tbody tr:hover { background: var(--glass); }
 tbody tr.sel { background: var(--accent-soft); }
 table.plain tbody tr { cursor: default; }
 table.plain tbody tr:hover { background: none; }
-.pill { font-size: .74rem; padding: 1px 7px; border-radius: 999px; background: var(--sunk); color: var(--muted); }
-.pill.na { background: var(--warn-soft); color: var(--warn); }
-.export, .share { display: flex; flex-direction: column; gap: 6px; }
-.export textarea { min-height: 110px; }
-.export .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.export .head .btns { display: flex; gap: 6px; }
-.methods { font-size: .95rem; line-height: 1.65; max-width: 72ch; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
-.empty { color: var(--muted); padding: 40px 16px; text-align: center; }
-footer { max-width: 1680px; margin: 0 auto; padding-top: 16px; padding-bottom: 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; display: flex; flex-direction: column; gap: 4px; }
-footer > div { max-width: 100ch; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-/* Gap-treatment comparison */
-.compare-btn { width: 100%; }
-.headline { font-family: var(--font-display); font-weight: 600; font-size: 1.35rem; letter-spacing: -0.01em; line-height: 1.3; margin: 0; text-wrap: balance; max-width: 40ch; }
-.headline b { font-weight: 650; }
-.cmp-section { display: flex; flex-direction: column; gap: 8px; }
-.cmp-section > h3 { font-family: var(--font-display); font-weight: 600; font-size: 1rem; margin: 0; }
-td.yes, td.no { text-align: center; font-family: var(--font-mono); }
-td.yes { color: var(--good); font-weight: 600; }
-td.no { color: var(--na); }
-th.tr { text-align: center; }
-th.num { text-align: right; }
-.tkey { display: inline-flex; align-items: center; gap: 5px; }
-.tkey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
-.note { font-size: .84rem; padding: 8px 10px; border-radius: 4px; background: var(--sunk); color: var(--ink); margin: 0; max-width: 80ch; }
-.note.warn { background: var(--warn-soft); color: var(--warn); }
-.check { display: inline-flex; gap: 6px; align-items: center; font-size: .88rem; color: var(--ink); font-weight: 500; }
-@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
-/* additions for v0.2 */
-.seg label:has(input:disabled) { color: var(--muted); opacity: .55; cursor: not-allowed; }
-#hierarchy { min-height: 112px; }
-.seg.two, .seg.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.seg.four label:nth-child(2) { border-right: 0; }
-.seg.four label:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
-.inline { display: flex; align-items: center; gap: 8px; font-size: .86rem; }
-.inline input { width: 90px; }
-textarea.short { min-height: 68px; font-size: .8rem; }
-.small-link { font-size: .86rem; color: var(--accent); cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-.figbtns { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
-.figbtns::before { content: "Save figure"; font-size: .8rem; color: var(--muted); }
-.toolbar .check { padding-bottom: 8px; }
-.plan { display: flex; flex-wrap: wrap; gap: 10px 16px; }
-.plan fieldset { border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 190px; }
-.plan legend { font-size: .8rem; font-weight: 600; color: var(--ink-2); padding: 0 4px; }
-.plan input[type=text] { width: 150px; }
-.planbox { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
-.saved { background: var(--accent-soft); border-radius: 4px; padding: 10px 12px; font-size: .86rem; display: flex; flex-direction: column; gap: 8px; }
-.saved .ok { color: var(--good); font-weight: 600; }
-.saved .bad { color: var(--bad); font-weight: 600; }
-.changes { white-space: normal; line-height: 1.7; }
-.changes .ch { display: inline-block; margin-right: 10px; font-family: var(--font-mono); font-size: .8rem; }
-.changes .ch b { font-family: var(--font-body); font-weight: 500; color: var(--muted); }
-td.node { font-family: var(--font-mono); color: var(--accent); font-weight: 500; }
 tr.off td { color: var(--muted); }
-.kinds { display: flex; flex-wrap: wrap; gap: 6px; }
-.kind { font-size: .78rem; padding: 2px 8px; border-radius: 999px; background: var(--bad-soft); color: var(--bad); white-space: nowrap; }
-.kind.soft { background: var(--sunk); color: var(--ink-2); }
-.msg.info { background: var(--accent-soft); color: var(--ink); }
-#charSummary.bad { color: var(--bad); }
-.plainlist { margin: 0; padding-left: 18px; font-size: .9rem; }
+td.node { font-weight: 600; }
+.pill { color: var(--muted); }
+.pill.na { color: var(--ink); font-weight: 600; }
+td.yes, td.no, th.tr { text-align: center; }
+td.yes { font-weight: 700; }
+td.no { color: var(--na); }
+.changes { white-space: normal; line-height: 1.6; }
+.changes .ch { display: inline-block; margin-right: 14px; }
+.changes .ch b { font-weight: 400; color: var(--muted); }
+.kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+.kind { font-size: .9rem; padding: 0 7px; border-radius: var(--r); background: var(--bad-soft); color: var(--bad); }
+.kind.soft { background: var(--glass); color: var(--ink-2); }
+
+/* files to save: one line each, the text itself on request */
+.export, .share { border-bottom: 1px solid var(--line); padding: 7px 0; }
+.export .head { display: flex; justify-content: space-between; align-items: center; gap: 6px 16px; flex-wrap: wrap; }
+.export .head .btns { display: flex; gap: 8px; align-items: center; }
+.export .head .btns .quiet { margin-right: 8px; }
+.export .lbl { font-weight: 600; }
+.export textarea { margin-top: 6px; background: var(--glass); border-color: transparent; }
+.share { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+#exports.main, #exports { gap: 0; }
+.methods { font-size: 1.08rem; line-height: 1.55; max-width: 72ch; margin-top: 8px; }
+.empty { color: var(--muted); padding: 34px 0; max-width: 70ch; }
+
+/* comparison */
+.headline { font-family: var(--font-display); font-weight: 500; font-size: 1.5rem; line-height: 1.25; text-wrap: balance; max-width: 42ch; }
+.headline b { font-weight: 650; }
+.chips { display: flex; flex-wrap: wrap; gap: 2px 22px; }
+.chip b { font-weight: 400; color: var(--muted); }
+.cmp-section { display: flex; flex-direction: column; gap: 10px; }
+.tkey { display: inline-flex; align-items: center; gap: 7px; }
+.tkey i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; }
+.planbox { background: var(--glass); padding: 14px 16px 16px; }
+.plan { display: flex; flex-wrap: wrap; gap: 12px 40px; }
+.plan fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 5px; min-width: 180px; }
+.plan legend { font-weight: 600; padding: 0 0 5px; }
+.plan input[type=text] { width: 150px; }
+.plainlist { margin: 0; padding-left: 20px; }
 .warnword { color: var(--warn); }
+.changedword { color: var(--bad); }
+
+footer { padding-top: 18px; padding-bottom: 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: .92rem; display: flex; flex-direction: column; gap: 5px; background: var(--bg); }
+footer > div { max-width: 110ch; }
+
+@media (max-width: 1080px) { .privacy .long { display: none; } .privacy .short { display: inline; } }
+@media (max-width: 900px) {
+  :root { --pad: 16px; }
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .side { border-bottom: 1px solid var(--line); }
+  .actions { border-top: 1px solid var(--line); }
+  #resStatus:not(:empty) { display: block; }
+  #wide { display: none; }
+  .reshead { grid-template-columns: minmax(0, 1fr); }
+  .set > summary { padding-block: 9px; }
+  .setsline { display: block; margin-top: 4px; }
+  .setsline button.quiet { min-height: 0; }
+  body:not(.sets-open) .sets { display: none; }
+  .desk { display: none; }
+  .cite { display: none; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabs button { white-space: nowrap; }
+  .figbtns { margin-left: 0; }
+  .plate.with { grid-template-columns: max-content max-content; overflow-x: auto; justify-content: start; }
+  .cells { overflow: visible; }
+  button, .btn, .textbtn, .seg label { min-height: 40px; }
+  .seg label { display: grid; place-items: center; }
+}
+@media (max-width: 620px) { .privacy, .nav .opt { display: none; } .appbar .in { gap: 18px; } .toolbar .field { flex: 1 1 100%; } .toolbar .field label { min-width: 74px; } .toolbar select { flex: 1; max-width: none; } }
+@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
 </style>
 
 <header class="appbar">
   <div class="in gutter">
-    <p class="brand"><a href="{{APP}}">Open<span>Clade</span></a></p>
+    <p class="brand"><a href="{{APP}}"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="square" aria-hidden="true"><path d="M21 4H5v12h7" stroke="currentColor"/><path d="M21 12h-9v8" stroke="var(--s1)"/><path d="M21 20h-9" stroke="var(--s0)"/></svg>OpenClade</a></p>
     <nav aria-label="Main">
       <ul class="nav">
-        <li><a href="{{APP}}" aria-current="page">Analyse</a></li>
         <li><a href="{{DOCS}}" target="_blank" rel="noopener" title="Opens in a new tab, so your analysis keeps running">User guide</a></li>
         <li class="opt"><a href="{{DOCS}}#cite" target="_blank" rel="noopener">How to cite</a></li>
         <li class="opt"><a href="https://github.com/kk25081998/openclade">Source code</a></li>
       </ul>
     </nav>
-    <span class="privacy" title="The analysis runs in this browser tab. Nothing is uploaded."><span class="long">Runs in your browser. Your matrix never leaves this computer.</span><span class="short">Runs locally</span></span>
+    <span class="privacy" title="The analysis runs in this browser tab. Nothing is uploaded."><span class="long">Runs in this tab. Your matrix is never uploaded.</span><span class="short">Nothing is uploaded</span></span>
   </div>
 </header>
 
-<div class="bench gutter">
+<div class="bench">
   <div class="side" id="side">
     <div class="setup" id="setup">
-    <section class="panel" aria-labelledby="h-data">
-      <h2 id="h-data"><span class="step" aria-hidden="true">1</span>Load a matrix</h2>
+    <section class="part" aria-labelledby="h-data">
+      <h2 id="h-data"><span class="step">1</span>Load a matrix</h2>
       <div class="drop" id="drop">
-        <strong>Drop a NEXUS or TNT file</strong> or <label for="file" class="pick">choose one</label>
-        <input type="file" id="file" class="sr" accept=".nex,.nexus,.nxs,.tnt,.ss,.txt,.json">
-        <div class="hint">MorphoBank downloads load as they are. A saved analysis file (.openclade.json) also opens here.</div>
-      </div>
-      <div class="field">
-        <div class="fhead"><label for="sample">Or try a published example</label><a class="ask" href="{{DOCS}}#matrix" target="_blank" rel="noopener" aria-label="Preparing your matrix, in the user guide (opens in a new tab)" title="Preparing your matrix (user guide)">?</a></div>
-        <select id="sample"></select>
-      </div>
-      <details>
-        <summary>Paste matrix text instead</summary>
-        <div class="field" style="margin-top:8px">
-          <textarea id="paste" placeholder="#NEXUS&#10;begin data; ..." aria-label="Matrix text"></textarea>
-          <button class="small" id="loadPaste">Load pasted text</button>
+        <div class="openrow">
+          <span><input type="file" id="file" class="sr" accept=".nex,.nexus,.nxs,.tnt,.ss,.txt,.json"><label for="file" class="btn pick">Open a file</label></span>
+          <span><label for="sample" class="sr">Published examples</label><select id="sample"></select></span>
         </div>
-      </details>
-      <details>
-        <summary>Open from a web address</summary>
-        <div class="field" style="margin-top:8px">
-          <input type="url" id="url" placeholder="https://github.com/…/matrix.nex" aria-label="Web address of a matrix" aria-describedby="urlHint" autocomplete="off" spellcheck="false">
-          <button class="small" id="loadUrl">Open</button>
-          <p class="hint" id="urlHint">A NEXUS, TNT or saved analysis file, for example on GitHub or Zenodo. It comes straight to your browser. The Export tab makes links that open a matrix with its settings.</p>
-        </div>
-      </details>
+        <p class="hint">NEXUS, TNT or a saved analysis<span class="desk">, or drop it anywhere here</span>.</p>
+      </div>
+      <div class="altload">
+        <details>
+          <summary>Paste text</summary>
+          <div class="field">
+            <textarea id="paste" placeholder="#NEXUS&#10;begin data; ..." aria-label="Matrix text"></textarea>
+            <button class="small" id="loadPaste">Load pasted text</button>
+          </div>
+        </details>
+        <details>
+          <summary>Open a web address</summary>
+          <div class="field">
+            <input type="url" id="url" placeholder="https://github.com/…/matrix.nex" aria-label="Web address of a matrix" aria-describedby="urlHint" autocomplete="off" spellcheck="false">
+            <button class="small" id="loadUrl">Open</button>
+            <p class="hint" id="urlHint">A NEXUS, TNT or saved analysis file, for example on GitHub or Zenodo. It comes straight to your browser. The Export tab makes links that open a matrix with its settings.</p>
+          </div>
+        </details>
+        <a class="last" href="{{DOCS}}#matrix" target="_blank" rel="noopener">File help</a>
+      </div>
       <div id="dataInfo"></div>
       <div id="savedInfo"></div>
     </section>
 
-    <section class="panel" aria-labelledby="h-set">
-      <h2 id="h-set"><span class="step" aria-hidden="true">2</span>Choose settings</h2>
-      <div class="field">
-        <div class="fhead"><span class="lbl" id="gapLbl">Treat gaps (–) as</span><a class="ask" href="{{DOCS}}#gaps" target="_blank" rel="noopener" aria-label="Gaps and inapplicable characters, in the user guide (opens in a new tab)" title="Which gap treatment should I use? (user guide)">?</a></div>
-        <div class="seg four" role="radiogroup" aria-labelledby="gapLbl">
-          <label><input type="radio" name="gap" id="gapInapp" value="inapplicable" checked>Inapplicable</label>
-          <label><input type="radio" name="gap" id="gapMissing" value="missing">Missing</label>
-          <label><input type="radio" name="gap" id="gapExtra" value="extra">Extra state</label>
-          <label><input type="radio" name="gap" id="gapHier" value="hierarchical">Hierarchical</label>
-        </div>
-        <p class="hint" id="gapHint"></p>
-        <div id="hierBox" hidden>
-          <label for="hierarchy">Which characters depend on which</label>
-          <textarea id="hierarchy" class="short" spellcheck="false" placeholder="12=0: 13-16" aria-describedby="hierHint"></textarea>
-          <p class="hint" id="hierHint"></p>
-          <div class="inline"><label for="alpha">Scaling factor α</label><input type="number" id="alpha" min="0" max="1" step="0.1" value="1" aria-describedby="alphaHint"><button type="button" class="small quiet" id="hierAuto">Work out again</button></div>
-          <p class="hint" id="alphaHint">How much the dependent characters count: 0 ignores them, 1 lets those of one structure count for up to one step per branch.</p>
-        </div>
-      </div>
-      <div class="field">
-        <div class="fhead"><span class="lbl" id="wtLbl">Character weighting</span><a class="ask" href="{{DOCS}}#weighting" target="_blank" rel="noopener" aria-label="Equal and implied weighting, in the user guide (opens in a new tab)" title="Equal or implied weights? (user guide)">?</a></div>
-        <div class="seg two" role="radiogroup" aria-labelledby="wtLbl">
-          <label><input type="radio" name="wt" id="wtEqual" value="equal" checked>Equal weights</label>
-          <label><input type="radio" name="wt" id="wtImplied" value="implied">Implied weights</label>
-        </div>
-        <div class="inline" id="kRow" hidden><label for="concavity">Concavity k</label><input type="number" id="concavity" min="0.5" max="1000" step="0.5" value="12"></div>
-        <p class="hint" id="wtHint"></p>
-      </div>
-      <div class="field">
-        <div class="fhead"><span class="lbl">Characters</span><a class="ask" href="{{DOCS}}#characters-settings" target="_blank" rel="noopener" aria-label="Ordered, weighted and excluded characters, in the user guide (opens in a new tab)" title="Ordered, weighted and excluded characters (user guide)">?</a></div>
-        <p class="hint" id="charSummary">All characters unordered, equally weighted and included.</p>
-        <details id="charDetails">
-          <summary>Ordered and excluded characters</summary>
-          <div class="field" style="margin-top:8px">
-            <label for="ordered">Ordered (additive) characters</label>
-            <input type="text" id="ordered" placeholder="e.g. 3 7 12-15" autocomplete="off" spellcheck="false">
-            <label for="excluded">Excluded characters</label>
-            <input type="text" id="excluded" placeholder="e.g. 20 41-44" autocomplete="off" spellcheck="false">
-            <label class="check"><input type="checkbox" id="useWeights" checked> Use the character weights in the file</label>
-            <p class="hint" id="charHint">Character numbers and ranges, counted from 1. Filled in from the file when it has them.</p>
+    <section class="part" aria-labelledby="h-set">
+      <h2 id="h-set"><span class="step">2</span>Choose settings</h2>
+      <div class="setsline"><span id="setsNow"></span> <button class="quiet" id="setsToggle" aria-expanded="false" aria-controls="sets">Change</button></div>
+      <div class="sets" id="sets">
+      <details class="set">
+        <summary><span class="k" id="gapLbl">Gaps (–)</span><span class="v" id="vGap"></span></summary>
+        <div class="in">
+          <div class="seg four" role="radiogroup" aria-labelledby="gapLbl">
+            <label><input type="radio" name="gap" id="gapInapp" value="inapplicable" checked>Inapplicable</label>
+            <label><input type="radio" name="gap" id="gapMissing" value="missing">Missing</label>
+            <label><input type="radio" name="gap" id="gapExtra" value="extra">Extra state</label>
+            <label><input type="radio" name="gap" id="gapHier" value="hierarchical">Hierarchical</label>
           </div>
-        </details>
-      </div>
-      <div class="field">
-        <div class="fhead"><label for="outgroup">Root the tree on (outgroup)</label><a class="ask" href="{{DOCS}}#outgroup" target="_blank" rel="noopener" aria-label="Rooting the tree, in the user guide (opens in a new tab)" title="Choosing an outgroup (user guide)">?</a></div>
-        <select id="outgroup"></select>
-        <details id="ogDetails">
-          <summary>More than one outgroup taxon</summary>
-          <div class="field" style="margin-top:8px">
-            <label for="outgroupMore">Other outgroup taxa</label>
-            <select id="outgroupMore" multiple size="6" aria-describedby="ogHint"></select>
-            <p class="hint" id="ogHint">Ctrl-click or ⌘-click to pick several. The tree is drawn with the root between the outgroup and the rest.</p>
-            <label class="check"><input type="checkbox" id="ingroupMono"> Require the other taxa (the ingroup) to form a clade</label>
+          <p class="hint" id="gapHint"></p>
+          <div id="hierBox" class="field" style="gap:9px" hidden>
+            <label for="hierarchy">Which characters depend on which</label>
+            <textarea id="hierarchy" class="short" spellcheck="false" placeholder="12=0: 13-16" aria-describedby="hierHint"></textarea>
+            <p class="hint" id="hierHint"></p>
+            <div class="inline"><label for="alpha">Scaling factor α</label><input type="number" id="alpha" min="0" max="1" step="0.1" value="1" aria-describedby="alphaHint"></div>
+            <p class="hint" id="alphaHint">How much the dependent characters count: 0 ignores them, 1 lets those of one structure count for up to one step per branch.</p>
+            <button type="button" class="textbtn" id="hierAuto">Work out the list again</button>
           </div>
-        </details>
-        <p class="hint">Pick a taxon outside the group you are studying. It changes how the tree is drawn, not its length.</p>
-      </div>
-      <div class="field">
-        <div class="fhead"><span class="lbl" id="intLbl">Search effort</span><a class="ask" href="{{DOCS}}#search" target="_blank" rel="noopener" aria-label="Search settings, in the user guide (opens in a new tab)" title="How hard should OpenClade search? (user guide)">?</a></div>
-        <div class="seg" role="radiogroup" aria-labelledby="intLbl">
-          <label><input type="radio" name="int" id="intQuick" value="quick">Quick</label>
-          <label><input type="radio" name="int" id="intStd" value="standard" checked>Standard</label>
-          <label><input type="radio" name="int" id="intThor" value="thorough">Thorough</label>
-        </div>
-        <p class="hint" id="intHint"></p>
-      </div>
-      <div class="field">
-        <div class="fhead"><span class="lbl">Branch support</span><a class="ask" href="{{DOCS}}#support" target="_blank" rel="noopener" aria-label="Branch support, in the user guide (opens in a new tab)" title="Bootstrap, jackknife or Bremer? (user guide)">?</a></div>
-        <div class="row">
-          <div class="field">
-            <label for="support" class="sr">Support method</label>
-            <select id="support">
-              <option value="none">No resampling</option>
-              <option value="bootstrap" selected>Bootstrap</option>
-              <option value="jackknife">Jackknife</option>
-            </select>
-          </div>
-          <div class="field" style="flex:0 1 120px">
-            <label for="reps" class="sr">Replicates</label>
-            <input type="number" id="reps" min="10" max="1000" step="10" value="100" aria-describedby="repsHint">
-          </div>
-        </div>
-        <label class="check"><input type="checkbox" id="bremer"> Bremer support (decay index)</label>
-        <p class="hint" id="repsHint">Replicates: 100 for a first look, 1000 for a paper. Bremer support runs one more search per clade.</p>
-      </div>
-      <details class="more">
-        <summary>More settings</summary>
-        <div class="row" style="margin-top:10px">
-          <div class="field"><label for="maxTrees">Trees to keep</label><input type="number" id="maxTrees" min="1" max="100000" value="25000"></div>
-          <div class="field"><label for="timeLimit">Time limit (seconds)</label><input type="number" id="timeLimit" min="5" max="36000" value="900"></div>
-          <div class="field"><label for="seed">Random seed</label><input type="number" id="seed" min="1" value="1"></div>
-          <div class="field"><label for="cores">CPU cores</label><input type="number" id="cores" min="1" max="16" value="2"></div>
-        </div>
-        <p class="hint" style="margin-top:8px">The same seed gives the same result on any computer and any number of cores, unless the time limit cuts the search short. <a href="{{DOCS}}#more-settings" target="_blank" rel="noopener">What these do</a></p>
-        <label class="check" style="margin-top:8px"><input type="checkbox" id="collapse" checked> Collapse branches with no support, and keep one tree for each collapsed tree (as TNT does)</label>
-        <div class="field" style="margin-top:10px">
-          <div class="fhead"><label for="constraints">Constraints</label><a class="ask" href="{{DOCS}}#constraints" target="_blank" rel="noopener" aria-label="Topological constraints, in the user guide (opens in a new tab)" title="Forcing or forbidding a group (user guide)">?</a></div>
-          <textarea id="constraints" class="short" placeholder="One group per line, taxa separated by commas.&#10;Taxon A, Taxon B, Taxon C&#10;not: Taxon D, Taxon E" spellcheck="false" aria-describedby="conHint"></textarea>
-          <p class="hint" id="conHint">Each line is a group that must form a clade. Start a line with <b>not:</b> for a group that must not.</p>
-          <div id="conMsg"></div>
+          <a class="help" href="{{DOCS}}#gaps" target="_blank" rel="noopener">Which gap treatment should I use?</a>
         </div>
       </details>
+      <details class="set">
+        <summary><span class="k" id="wtLbl">Weighting</span><span class="v" id="vWt"></span></summary>
+        <div class="in">
+          <div class="seg two" role="radiogroup" aria-labelledby="wtLbl">
+            <label><input type="radio" name="wt" id="wtEqual" value="equal" checked>Equal weights</label>
+            <label><input type="radio" name="wt" id="wtImplied" value="implied">Implied weights</label>
+          </div>
+          <div class="inline" id="kRow" hidden><label for="concavity">Concavity k</label><input type="number" id="concavity" min="0.5" max="1000" step="0.5" value="12"></div>
+          <p class="hint" id="wtHint"></p>
+          <a class="help" href="{{DOCS}}#weighting" target="_blank" rel="noopener">Equal or implied weights?</a>
+        </div>
+      </details>
+      <details class="set" id="charDetails">
+        <summary><span class="k">Characters</span><span class="v" id="vChar"></span></summary>
+        <div class="in">
+          <p class="hint" id="charSummary">All characters unordered, equally weighted and included.</p>
+          <div class="field"><label for="ordered">Ordered (additive) characters</label>
+          <input type="text" id="ordered" placeholder="e.g. 3 7 12-15" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="excluded">Excluded characters</label>
+          <input type="text" id="excluded" placeholder="e.g. 20 41-44" autocomplete="off" spellcheck="false"></div>
+          <label class="check"><input type="checkbox" id="useWeights" checked> Use the character weights in the file</label>
+          <p class="hint" id="charHint">Character numbers and ranges, counted from 1. Filled in from the file when it has them.</p>
+          <a class="help" href="{{DOCS}}#characters-settings" target="_blank" rel="noopener">Ordered, weighted and excluded characters</a>
+        </div>
+      </details>
+      <details class="set">
+        <summary><span class="k">Outgroup</span><span class="v" id="vOut"></span></summary>
+        <div class="in">
+          <div class="field"><label for="outgroup">Root the tree on (outgroup)</label>
+          <select id="outgroup"></select></div>
+          <p class="hint">Pick a taxon outside the group you are studying. It changes how the tree is drawn, not its length.</p>
+          <details id="ogDetails">
+            <summary>More than one outgroup taxon</summary>
+            <div class="field" style="margin-top:8px;gap:8px">
+              <label for="outgroupMore">Other outgroup taxa</label>
+              <select id="outgroupMore" multiple size="6" aria-describedby="ogHint"></select>
+              <p class="hint" id="ogHint">Ctrl-click or ⌘-click to pick several. The tree is drawn with the root between the outgroup and the rest.</p>
+              <label class="check"><input type="checkbox" id="ingroupMono"> Require the other taxa (the ingroup) to form a clade</label>
+            </div>
+          </details>
+          <a class="help" href="{{DOCS}}#outgroup" target="_blank" rel="noopener">Choosing an outgroup</a>
+        </div>
+      </details>
+      <details class="set">
+        <summary><span class="k" id="intLbl">Search effort</span><span class="v" id="vInt"></span></summary>
+        <div class="in">
+          <div class="seg" role="radiogroup" aria-labelledby="intLbl">
+            <label><input type="radio" name="int" id="intQuick" value="quick">Quick</label>
+            <label><input type="radio" name="int" id="intStd" value="standard" checked>Standard</label>
+            <label><input type="radio" name="int" id="intThor" value="thorough">Thorough</label>
+          </div>
+          <p class="hint" id="intHint"></p>
+          <a class="help" href="{{DOCS}}#search" target="_blank" rel="noopener">How hard should OpenClade search?</a>
+        </div>
+      </details>
+      <details class="set">
+        <summary><span class="k">Branch support</span><span class="v" id="vSup"></span></summary>
+        <div class="in">
+          <div class="row">
+            <div class="field">
+              <label for="support">Resampling</label>
+              <select id="support">
+                <option value="none">None</option>
+                <option value="bootstrap" selected>Bootstrap</option>
+                <option value="jackknife">Jackknife</option>
+              </select>
+            </div>
+            <div class="field" style="flex:0 1 110px">
+              <label for="reps">Replicates</label>
+              <input type="number" id="reps" min="10" max="1000" step="10" value="100" aria-describedby="repsHint">
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="bremer"> Bremer support (decay index)</label>
+          <p class="hint" id="repsHint">Replicates: 100 for a first look, 1000 for a paper. Bremer support runs one more search per clade.</p>
+          <a class="help" href="{{DOCS}}#support" target="_blank" rel="noopener">Bootstrap, jackknife or Bremer?</a>
+        </div>
+      </details>
+      <details class="set">
+        <summary><span class="k">Constraints</span><span class="v" id="vCon"></span></summary>
+        <div class="in">
+          <label for="constraints">Groups to force or forbid</label>
+          <textarea id="constraints" class="short" placeholder="One group per line, taxa separated by commas.&#10;Taxon A, Taxon B, Taxon C&#10;not: Taxon D, Taxon E" spellcheck="false" aria-describedby="conHint"></textarea>
+          <p class="hint" id="conHint">Each line is a group that must form a clade. Start a line with <b>not:</b> for a group that must not.</p>
+          <a class="help" href="{{DOCS}}#constraints" target="_blank" rel="noopener">Forcing or forbidding a group</a>
+        </div>
+      </details>
+      <details class="set more">
+        <summary><span class="k">More settings</span><span class="v" id="vMore"></span></summary>
+        <div class="in">
+          <div class="row">
+            <div class="field"><label for="maxTrees">Trees to keep</label><input type="number" id="maxTrees" min="1" max="100000" value="25000"></div>
+            <div class="field"><label for="timeLimit">Time limit (seconds)</label><input type="number" id="timeLimit" min="5" max="36000" value="900"></div>
+            <div class="field"><label for="seed">Random seed</label><input type="number" id="seed" min="1" value="1"></div>
+            <div class="field"><label for="cores">CPU cores</label><input type="number" id="cores" min="1" max="16" value="2"></div>
+          </div>
+          <p class="hint">The same seed gives the same result on any computer and any number of cores, unless the time limit cuts the search short.</p>
+          <label class="check"><input type="checkbox" id="collapse" checked> <span>Collapse branches with no support, and keep one tree for each collapsed tree (as TNT does)</span></label>
+          <a class="help" href="{{DOCS}}#more-settings" target="_blank" rel="noopener">What these do</a>
+        </div>
+      </details>
+      </div>
+      <div id="conMsg"></div>
     </section>
     </div>
 
-    <section class="panel actions" aria-labelledby="h-run">
-      <h2 id="h-run"><span class="step" aria-hidden="true">3</span>Run</h2>
+    <section class="part actions" aria-labelledby="h-run">
+      <h2 id="h-run"><span class="step">3</span>Run</h2>
       <div class="runrow">
         <button class="primary" id="run">Run analysis</button>
         <button id="stop" disabled>Stop</button>
       </div>
-      <div class="cmprow">
-        <button id="compare" class="compare-btn" title="Runs the search once per gap treatment and shows which clades change">Compare gap treatments</button>
-        <a class="ask" href="{{DOCS}}#compare" target="_blank" rel="noopener" aria-label="Comparing analyses, in the user guide (opens in a new tab)" title="What does this do? (user guide)">?</a>
-      </div>
-      <div class="cmprow">
-        <label class="pick small-link" for="treeFile">Score trees from a file instead</label>
-        <input type="file" id="treeFile" class="sr" accept=".tre,.tree,.trees,.nwk,.newick,.nex,.nexus,.tnt,.txt">
-        <a class="ask" href="{{DOCS}}#own-trees" target="_blank" rel="noopener" aria-label="Scoring your own trees, in the user guide (opens in a new tab)" title="Use trees from TNT, PAUP* or R (user guide)">?</a>
+      <div class="also">
+        <button id="compare" class="quiet" title="Runs the search once per gap treatment and shows which clades change">Compare gap treatments</button>
+        <span><input type="file" id="treeFile" class="sr" accept=".tre,.tree,.trees,.nwk,.newick,.nex,.nexus,.tnt,.txt"><label class="textbtn" for="treeFile" title="Trees from TNT, PAUP* or R, scored with the settings of step 2">Score trees from a file instead</label></span>
       </div>
       <div class="progress" id="progress" hidden role="status" aria-live="polite">
         <div class="bar"><i id="barFill"></i></div>
-        <div class="hint" id="progText">Starting…</div>
+        <div id="progText">Starting…</div>
       </div>
     </section>
   </div>
 
   <main class="main" id="results" aria-labelledby="h-res">
+    <div class="notice" id="welcome" hidden>
+      <p>This is a published example, analysed when the page opened. Open your own matrix to start, or <a href="{{DOCS}}" target="_blank" rel="noopener">read the user guide</a>.</p>
+      <button class="quiet" id="welcomeClose" aria-label="Dismiss this message">Dismiss</button>
+    </div>
     <div class="reshead">
-      <h2 id="h-res">Results</h2>
-      <div class="what" id="resWhat">Load a matrix and press <b>Run analysis</b>.</div>
+      <h1 id="h-res">No matrix loaded</h1>
       <button class="quiet" id="wide" aria-pressed="false" aria-controls="side">Hide settings</button>
+      <div class="what" id="resWhat">Open a file in step 1.</div>
     </div>
     <div id="resStatus"></div>
-    <div class="notice" id="welcome" hidden>
-      <p><span class="t">This is an example.</span> OpenClade has analysed the Vinther et al. (2008) machaeridian matrix so you can see what it does. Load your own matrix in step 1 to start. New to OpenClade? <a href="{{DOCS}}" target="_blank" rel="noopener">Read the user guide</a>.</p>
-      <button class="small quiet" id="welcomeClose" aria-label="Dismiss this message">Dismiss</button>
-    </div>
-    <div id="runNotes"></div>
+    <div id="runNotes" class="msgs"></div>
     <div class="stats" id="stats"></div>
-    <div class="tabs" role="tablist">
+    <div class="tabs" role="tablist" aria-label="Results">
       <button role="tab" id="tab-tree" aria-selected="true" aria-controls="pane-tree">Tree</button>
       <button role="tab" id="tab-chars" aria-selected="false" aria-controls="pane-chars">Characters</button>
       <button role="tab" id="tab-syn" aria-selected="false" aria-controls="pane-syn">Synapomorphies</button>
@@ -444,8 +517,7 @@ tr.off td { color: var(--muted); }
       <button role="tab" id="tab-methods" aria-selected="false" aria-controls="pane-methods">Methods text</button>
     </div>
 
-    <section id="pane-tree" role="tabpanel" aria-labelledby="tab-tree" class="main" style="gap:12px">
-      <p class="intro">The shortest trees found. Pick a consensus or a single tree, or colour the tree by one character to see where it changes. <a href="{{DOCS}}#tree" target="_blank" rel="noopener">How to read the tree</a></p>
+    <section id="pane-tree" role="tabpanel" aria-labelledby="tab-tree" class="main" style="gap:10px">
       <div class="toolbar">
         <div class="field">
           <label for="view">Tree shown</label>
@@ -455,17 +527,23 @@ tr.off td { color: var(--muted); }
           <label for="mapChar">Colour by character</label>
           <select id="mapChar"><option value="-1">None</option></select>
         </div>
+        <label class="check"><input type="checkbox" id="showCells" checked> Matrix</label>
         <label class="check"><input type="checkbox" id="nodeNums"> Node numbers</label>
-        <span class="btns figbtns"><button class="small" id="figSvg" disabled>SVG</button><button class="small" id="figPng" disabled>PNG</button><button class="small" id="figPdf" disabled>PDF</button></span>
+        <span class="figbtns"><button class="small" id="figSvg" disabled>SVG</button><button class="small" id="figPng" disabled>PNG</button><button class="small" id="figPdf" disabled>PDF</button></span>
       </div>
       <div id="charInfo"></div>
-      <div class="treebox" id="treebox"><div class="empty">Load a matrix and run an analysis to see the tree.</div></div>
       <div class="legend" id="legend"></div>
+      <div class="plate" id="plate">
+        <div class="treebox" id="treebox"><div class="empty">Open a matrix and run an analysis to see the tree.</div></div>
+        <div class="cells" id="cells" tabindex="0" role="group" aria-label="The matrix, one row per taxon and one column per character. Left and right arrow keys colour the tree by the previous or next character." hidden><canvas id="cellCanvas" aria-hidden="true"></canvas><div class="wide-as"></div><i class="over"></i><i class="on"></i></div>
+      </div>
+      <p class="hint" id="plateHint"></p>
+      <div class="celltip" id="cellTip" hidden></div>
     </section>
 
     <section id="pane-chars" role="tabpanel" aria-labelledby="tab-chars" class="main" style="gap:12px" hidden>
-      <p class="intro">How many steps each character needs on tree 1, with its consistency (CI) and retention (RI) index. Click a row to colour the tree by that character. <a href="{{DOCS}}#characters" target="_blank" rel="noopener">What these numbers mean</a></p>
-      <div class="tablewrap" id="charTable"><div class="empty">No results yet.</div></div>
+      <p class="intro">Steps each character needs on tree 1, with its consistency (CI) and retention (RI) index. Click a row to colour the tree by that character. <a href="{{DOCS}}#characters" target="_blank" rel="noopener">What these numbers mean</a></p>
+      <div class="tablewrap" id="charTable" tabindex="0" role="region" aria-label="Characters"><div class="empty">No results yet.</div></div>
     </section>
 
     <section id="pane-syn" role="tabpanel" aria-labelledby="tab-syn" class="main" style="gap:12px" hidden>
@@ -482,13 +560,13 @@ tr.off td { color: var(--muted); }
         <label class="check"><input type="checkbox" id="synTips"> Include terminal branches</label>
       </div>
       <div id="synNote"></div>
-      <div class="tablewrap" id="synTable"><div class="empty">No results yet.</div></div>
+      <div class="tablewrap" id="synTable" tabindex="0" role="region" aria-label="Changes on each branch"><div class="empty">No results yet.</div></div>
       <div id="synExport"></div>
     </section>
 
-    <section id="pane-gaps" role="tabpanel" aria-labelledby="tab-gaps" class="main" style="gap:18px" hidden>
+    <section id="pane-gaps" role="tabpanel" aria-labelledby="tab-gaps" class="main" style="gap:24px" hidden>
       <div class="cmp-section planbox" id="planBox">
-        <h3>Which analyses to compare</h3>
+        <h2 class="sub">Which analyses to compare</h2>
         <div class="plan">
           <fieldset><legend>Gaps treated as</legend>
             <label class="check"><input type="checkbox" id="planGapI" checked> Inapplicable</label>
@@ -498,7 +576,7 @@ tr.off td { color: var(--muted); }
           </fieldset>
           <fieldset><legend>Weighting</legend>
             <label class="check"><input type="checkbox" id="planEW" checked> Equal weights</label>
-            <label class="inline" for="planK">Implied weights, k =</label>
+            <label class="check" for="planK">Implied weights, k =</label>
             <input type="text" id="planK" placeholder="e.g. 3, 6, 12" autocomplete="off" aria-describedby="planHint">
           </fieldset>
           <fieldset id="planOrdSet" hidden><legend>Ordered characters</legend>
@@ -514,18 +592,18 @@ tr.off td { color: var(--muted); }
 
     <section id="pane-check" role="tabpanel" aria-labelledby="tab-check" class="main" style="gap:14px" hidden>
       <p class="intro">Checks of the matrix itself, before any analysis: the settings found in the file, and whether gaps (–) are coded consistently with the characters they depend on. <a href="{{DOCS}}#coding-check" target="_blank" rel="noopener">What the coding check looks for</a></p>
-      <div id="checkBox" class="main" style="gap:14px"><div class="empty">Load a matrix to check it.</div></div>
+      <div id="checkBox" class="main" style="gap:24px"><div class="empty">Load a matrix to check it.</div></div>
     </section>
 
-    <section id="pane-export" role="tabpanel" aria-labelledby="tab-export" class="main" style="gap:14px" hidden>
-      <p class="intro">Download or copy trees and figures. Trees use your taxon names. <a href="{{DOCS}}#export" target="_blank" rel="noopener">Which file to use</a></p>
-      <div id="exports" class="main" style="gap:14px"><div class="empty">No results yet.</div></div>
+    <section id="pane-export" role="tabpanel" aria-labelledby="tab-export" class="main" style="gap:6px" hidden>
+      <p class="intro">Every file uses your taxon names. <a href="{{DOCS}}#export" target="_blank" rel="noopener">Which file to use</a></p>
+      <div id="exports"><div class="empty">No results yet.</div></div>
     </section>
 
     <section id="pane-methods" role="tabpanel" aria-labelledby="tab-methods" class="main" style="gap:12px" hidden>
       <p class="intro">A methods paragraph with your exact settings, ready to paste into a paper. Check it against what you did before you submit. <a href="{{DOCS}}#cite" target="_blank" rel="noopener">What to cite</a></p>
-      <div class="export">
-        <div class="head"><span class="lbl">Methods paragraph</span><button class="small" data-copy="methodsText">Copy</button></div>
+      <div>
+        <button class="small" data-copy="methodsText">Copy</button>
         <div class="methods" id="methodsText">Run an analysis to generate a methods paragraph with your exact settings.</div>
       </div>
     </section>
@@ -581,6 +659,7 @@ const store = { // per-browser conveniences only; the app works without them
   get(k) { try { return localStorage.getItem('openclade.' + k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem('openclade.' + k, v); } catch (e) { /* private mode */ } },
 };
+const narrow = () => !!(window.matchMedia && window.matchMedia('(max-width: 900px)').matches);
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function cap(s) { return s[0].toUpperCase() + s.slice(1); }
@@ -605,7 +684,7 @@ function spawnWorker() {
 /* ---------- data loading ---------- */
 function fillSamples() {
   const sel = $('sample');
-  sel.innerHTML = '<option value="">Choose…</option>' + SAMPLES.map((s, i) => `<option value="${i}">${esc(s.label)}</option>`).join('');
+  sel.innerHTML = '<option value="">Choose an example</option>' + SAMPLES.map((s, i) => `<option value="${i}">${esc(s.label)}</option>`).join('');
 }
 // "3 7 12-15" from a list of true/false per character
 function rangesOf(flags) {
@@ -631,23 +710,18 @@ function loadText(text, name, citation, keepSaved) {
     if (!errs.length) errs.push('At least 4 taxa are needed for a tree search; this file has ' + mx.taxa.length + '.');
     html = `<div class="msgs">${errs.map((e) => `<div class="msg err">${esc(e)}</div>`).join('')}<p class="hint">This file could not be loaded. Fix the problem above and load it again; <a href="${DOCS}#trouble" target="_blank" rel="noopener">common problems and fixes</a>.</p></div>`;
     box.innerHTML = html;
-    $('resWhat').textContent = 'The matrix could not be loaded. See step 1 for what went wrong.';
+    setTitle('The matrix could not be loaded'); $('resWhat').textContent = 'Step 1 says what went wrong.';
     $('run').disabled = true; $('compare').disabled = true; $('planRun').disabled = true;
     return false;
   }
   const s = P.summarise(mx);
-  if (state.handle) { state.handle.stop(); state.handle = null; $('progress').hidden = true; } // a new matrix cancels the running analysis
+  if (state.handle) { state.handle.stop(); state.handle = null; } // a new matrix cancels the running analysis
+  $('progress').hidden = true;
   state.job = null; $('stop').disabled = true;
   html += `<div class="dataset-name">${esc(name)}</div>`;
+  const about = [`<span title="Characters with at least two states that each occur in two or more taxa; only these can favour one tree over another">${s.informative} informative</span>`, `<span title="Characters that contain at least one gap (–)">${s.inapplicChars} with gaps</span>`];
+  html += `<p class="facts"><b>${plural(s.ntax, 'taxon', 'taxa')}, ${plural(s.nchar, 'character')}</b> (${about.join(', ')}). ${s.pctMissing.toFixed(1)}% of cells unknown${s.polymorphic ? `, <span title="Cells with more than one state, such as (01)">${s.polymorphic} polymorphic</span>` : ''}.</p>`;
   if (citation) html += `<div class="cite" title="${esc(citation)}">${esc(citation)}</div>`;
-  const fact = (k, v, title) => `<div title="${esc(title)}"><dt>${k}</dt><dd>${v}</dd></div>`;
-  html += `<dl class="facts" aria-label="Matrix summary">
-    ${fact('Taxa', s.ntax, 'Rows in the matrix')}${fact('Characters', s.nchar, 'Columns in the matrix')}
-    ${fact('Informative', s.informative, 'Characters with at least two states that each occur in two or more taxa; only these can favour one tree over another')}
-    ${fact('With gaps', s.inapplicChars, 'Characters that contain at least one gap (–)')}
-    ${fact('Missing', s.pctMissing.toFixed(1) + '%', 'Share of cells scored as ? (unknown)')}
-    ${fact(s.polymorphic ? 'Polymorphic' : 'Format', s.polymorphic ? s.polymorphic : mx.format, s.polymorphic ? 'Cells with more than one state, such as (01)' : 'File format')}
-  </dl>`;
   const msgs = mx.warnings.slice(0, 6).map((w) => `<div class="msg">${esc(w)}</div>`);
   const st = mx.settings || { ordered: 0, weighted: 0, excluded: 0 };
   const parts = [];
@@ -663,7 +737,7 @@ function loadText(text, name, citation, keepSaved) {
     if (hard) msgs.push(`<div class="msg">${plural(hard, 'cell')} may be coded inconsistently with the character ${hard === 1 ? 'it depends' : 'they depend'} on. <a href="#" id="toCheck">See the Data check tab</a>.</div>`);
   }
   if (msgs.length) html += `<div class="msgs">${msgs.join('')}</div>`;
-  html = `<div class="field" style="gap:8px">${html}</div>`;
+  html = `<div class="loaded">${html}</div>`;
   box.innerHTML = html;
   const tc = $('toCheck'); if (tc) tc.addEventListener('click', (e) => { e.preventDefault(); selectTab('check'); });
   // The example notice is for the analysis that runs on first load only.
@@ -694,22 +768,25 @@ function fillOutgroupMore() {
 function clearResults() {
   state.run = null; resetComparePane();
   $('stats').innerHTML = ''; $('runNotes').innerHTML = '';
-  $('resWhat').innerHTML = `<b>${esc(state.name)}</b> is loaded. Choose settings, then press <b>Run analysis</b>.`;
-  $('treebox').innerHTML = '<div class="empty">Ready. Press <b>Run analysis</b>.</div>';
-  $('legend').innerHTML = ''; $('charInfo').innerHTML = '';
+  setTitle('Matrix loaded, no tree yet');
+  $('resWhat').innerHTML = `<b>${esc(state.name)}</b>. Check the settings, then press <b>Run analysis</b>.`;
+  $('charInfo').innerHTML = '';
   $('view').innerHTML = ''; $('mapChar').innerHTML = '<option value="-1">None</option>';
   $('charTable').innerHTML = '<div class="empty">No results yet.</div>';
   $('synTable').innerHTML = '<div class="empty">No results yet.</div>'; $('synNote').innerHTML = ''; $('synExport').innerHTML = '';
   $('exports').innerHTML = '<div class="empty">No results yet.</div>';
   $('methodsText').textContent = 'Run an analysis to generate a methods paragraph with your exact settings.';
   ['figSvg', 'figPng', 'figPdf'].forEach((id) => { $(id).disabled = true; });
+  drawRaw();
 }
+function setTitle(t, tip) { $('h-res').textContent = t; $('h-res').title = tip || ''; }
 
 $('sample').addEventListener('change', (e) => {
   const i = e.target.value; if (i === '') return;
   const s = SAMPLES[+i];
-  loadText(s.text, s.label, s.citation);
+  loadText(s.text, sampleName(s), s.citation);
 });
+function sampleName(s) { return s.label.replace(/ \(\d+ taxa\)$/, ''); }
 $('file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ''; });
 function readFile(f) {
   const r = new FileReader();
@@ -722,10 +799,11 @@ function readFile(f) {
   r.onerror = () => { $('dataInfo').innerHTML = '<div class="msg err">Could not read that file.</div>'; };
   r.readAsText(f);
 }
-const drop = $('drop');
-['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+// A file dropped anywhere on the page is opened
+const hasFile = (e) => !e.dataTransfer || !e.dataTransfer.types || [...e.dataTransfer.types].includes('Files');
+['dragenter', 'dragover'].forEach((t) => document.addEventListener(t, (e) => { if (!hasFile(e)) return; e.preventDefault(); document.body.classList.add('dropping'); }));
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+document.addEventListener('drop', (e) => { document.body.classList.remove('dropping'); if (!hasFile(e)) return; e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) readFile(f); });
 $('loadPaste').addEventListener('click', () => {
   const t = $('paste').value; if (!t.trim()) return;
   $('sample').value = '';
@@ -746,7 +824,26 @@ function updateHints() {
   const wt = radio('wt');
   $('kRow').hidden = wt !== 'implied';
   $('wtHint').textContent = WT_HINTS[wt];
+  updateValues();
 }
+// The current value of each setting, shown on its line in step 2
+function updateValues() {
+  const show = (id, text, bad) => { const el = $(id); el.textContent = text; el.title = text; el.classList.toggle('bad', !!bad); };
+  const gap = radio('gap'), sup = $('support'), extra = $('ogDetails').open ? $('outgroupMore').selectedOptions.length : 0, sec = +$('timeLimit').value;
+  show('vGap', GAP_INFO[gap].name + (gap === 'hierarchical' ? `, α = ${$('alpha').value}` : ''));
+  show('vWt', radio('wt') === 'implied' ? `Implied, k = ${$('concavity').value}` : 'Equal');
+  show('vInt', cap(radio('int')));
+  show('vSup', [sup.value === 'none' ? '' : `${sup.selectedOptions[0].textContent}, ${$('reps').value}`, $('bremer').checked ? 'Bremer' : ''].filter(Boolean).join(' + ') || 'None');
+  show('vMore', `${sec >= 120 ? +(sec / 60).toFixed(1) + ' min' : sec + ' s'}, ${(+$('maxTrees').value).toLocaleString('en-US')} trees${$('seed').value === '1' ? '' : `, seed ${$('seed').value}`}`);
+  $('setsNow').textContent = `Gaps ${$('vGap').textContent.toLowerCase()}, ${$('vWt').textContent.toLowerCase()} weights, ${$('vInt').textContent.toLowerCase()} search.`;
+  if (!state.mx) return;
+  const og = $('outgroup').selectedOptions[0], cs = charSettings(), con = readConstraints(), nCon = con.pos.length + con.neg.length;
+  show('vOut', (og ? og.textContent : '') + (extra ? ` + ${extra}` : ''));
+  const parts = [cs.nOrdered && `${cs.nOrdered} ordered`, cs.nWeighted && `${cs.nWeighted} weighted`, cs.nExcluded && `${cs.nExcluded} excluded`].filter(Boolean);
+  show('vChar', cs.errors.length ? 'Check the numbers' : parts.join(', ') || 'All unordered', cs.errors.length);
+  show('vCon', con.errors.length ? 'Check the names' : nCon ? plural(nCon, 'group') : 'None', con.errors.length);
+}
+['input', 'change', 'toggle'].forEach((t) => $('setup').addEventListener(t, updateValues, t === 'toggle'));
 document.querySelectorAll('input[name=gap],input[name=int],input[name=wt]').forEach((r) => r.addEventListener('change', updateHints));
 
 // Hierarchical characters, one line per controlling character: "12=0: 13-16" means that characters 13 to 16
@@ -877,6 +974,7 @@ function fmtScore(run, v) {
 function scoreWord(run) { return run.data.iw ? 'fit' : 'length'; }
 function showSettingErrors(errors) {
   $('conMsg').innerHTML = errors.length ? `<div class="msgs">${errors.slice(0, 4).map((e) => `<div class="msg err">${esc(e)}</div>`).join('')}</div>` : '';
+  if (errors.length && !document.body.classList.contains('sets-open')) $('setsToggle').click();
   if (errors.length) { $('progress').hidden = false; setBar(0); $('progText').textContent = 'Not started: ' + errors[0]; const d = $('constraints').closest('details'); if (d && /Line \d/.test(errors[0])) d.open = true; if (/characters:/.test(errors[0])) $('charDetails').open = true; }
   return errors.length > 0;
 }
@@ -935,6 +1033,7 @@ function startRun(after) {
   run.after = after || null;
   setBusy(true);
   $('progress').hidden = false; setBar(0); $('progText').textContent = 'Building starting trees…';
+  setTitle('Searching for the shortest trees');
   const settings = run.settings;
   const sup = settings.support.method !== 'none', br = settings.bremer;
   const share = sup || br ? 0.6 : 1;
@@ -969,7 +1068,7 @@ function finish() {
     $('progText').textContent = `Finished: ${plural(run.trees.length, 'most parsimonious tree')} of ${scoreWord(run)} ${fmtScore(run)}` +
       (run.timedOut ? ' (time limit reached; consider a longer limit)' : '') + (run.stopped ? ' (stopped early)' : '') + '.';
     if (run.after) { const f = run.after; run.after = null; f(run); }
-  }
+  } else if (run) setTitle('Stopped before a tree was found');
 }
 function stopRun() {
   if (state.job === 'compare') { stopCompare(); return; }
@@ -1174,7 +1273,7 @@ function startCompare(gapsOnly) {
     return;
   }
   state.job = 'compare';
-  setBusy(true); setBar(0);
+  setBusy(true); setBar(0); setTitle(`Comparing ${P2.plan.length} analyses`);
   nextAnalysis(cmp);
 }
 
@@ -1235,6 +1334,7 @@ function endCompare(cmp) {
     state.run = cmp.done.find((r) => r.settings.gapMode === want && (r.settings.concavity || null) === wk && r.treatment.ordered) || cmp.done.find((r) => r.settings.gapMode === want) || cmp.done[0];
     showResults();
   }
+  else setTitle('Comparison stopped');
   if (cmp.done.length >= 2) cmp.result = E.compareAnalyses(cmp.done.map((r) => ({ name: r.treatment.name, keys: cladeSets(r) })), n);
   buildComparison();
   selectTab('gaps');
@@ -1307,7 +1407,11 @@ function showResults() {
   stats.push(['Consistency index', run.ci.toFixed(3), 'CI: 1 means no homoplasy. ' + (data.hs ? 'Calculated with each character on its own and gaps as missing data.' : 'Calculated over characters not scored with the inapplicable algorithm.')]);
   stats.push(['Retention index', run.ri.toFixed(3), 'RI: how much of the possible similarity is retained as synapomorphy (0 to 1). Same characters as CI.']);
   if (!user) stats.push(['Search time', ((run.elapsed || (Date.now() - run.started)) / 1000).toFixed(1) + ' s', run.timedOut ? 'The time limit was reached.' : 'Time taken by the tree search.']);
-  $('stats').innerHTML = stats.map(([k, v, t]) => `<div class="stat" title="${esc(t)}"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
+  const nTrees = run.trees.length.toLocaleString('en-US') + (capped ? '+' : ''), many = run.trees.length !== 1;
+  const inTitle = ['Fit', 'Shortest trees', 'Trees scored'].concat(data.iw ? [] : ['Tree length', 'Tree score']);
+  setTitle(user ? `${nTrees} tree${many ? 's' : ''} scored, ${data.iw ? 'best fit ' + fmtScore(run) : 'shortest ' + fmtScore(run) + ' steps'}`
+    : `${nTrees} ${data.iw || data.hs ? 'best' : 'shortest'} tree${many ? 's' : ''}, ${data.iw ? 'fit ' + fmtScore(run) : fmtScore(run) + ' steps'}`, stats.filter(([k]) => inTitle.some((w) => k.startsWith(w))).map((x) => x[2]).join(' '));
+  $('stats').innerHTML = stats.map(([k, v, t]) => `<span class="stat" title="${esc(t)}"${inTitle.some((w) => k.startsWith(w)) ? ' hidden' : ''}><span class="k">${k}</span> <span class="v">${v}</span></span>`).join('');
   const gapWords = { inapplicable: 'gaps as inapplicable', missing: 'gaps as missing data', extra: 'gaps as an extra state', hierarchical: `hierarchical characters (α = ${settings.alpha})` };
   $('resWhat').innerHTML = `<b>${esc(state.name)}</b>, ${user ? `trees from ${esc(run.treeFile)}, ` : ''}${gapWords[settings.gapMode]}${data.iw ? `, implied weights (k = ${data.iw.k})` : ''}, rooted on ${esc(settings.outgroupTaxa.length > 1 ? plural(settings.outgroupTaxa.length, 'outgroup taxon', 'outgroup taxa') : settings.outgroup)}` +
     (run.support ? `, ${run.support.replicates} ${run.support.method} replicates` : '') + (run.bremer ? ', Bremer support' : '');
@@ -1349,6 +1453,7 @@ const singleView = (v) => v[0] === 't' || v[0] === 'c';
 $('view').addEventListener('change', () => { if (+$('mapChar').value >= 0 && !singleView($('view').value)) $('mapChar').value = '-1'; drawTree(); buildSyn(); });
 $('mapChar').addEventListener('change', () => { if (+$('mapChar').value >= 0 && !singleView($('view').value)) $('view').value = firstSingleView(); drawTree(); });
 $('nodeNums').addEventListener('change', drawTree);
+function redraw() { if (state.run && state.run.trees) drawTree(); else if (state.mx) drawRaw(); }
 function firstSingleView() { const o = [...$('view').options].find((x) => singleView(x.value)); return o ? o.value : $('view').value; }
 
 // The tree to draw: a nested structure for layout, the binary tree behind it (for mapping), and what it is.
@@ -1375,16 +1480,16 @@ function currentTreeNode() {
 
 /* ---------- figures: one list of shapes, drawn as SVG (screen and file) or as PDF ---------- */
 // The on-screen tree uses the page's colour variables; a saved figure needs real colours (light theme, white background).
-const FILE_COLOURS = { '--ink': '#16201b', '--muted': '#586560', '--surface': '#ffffff', '--na': '#8f9a95', '--accent': '#1b5a61', '--bad': '#a3271c',
-  '--s0': '#0072b2', '--s1': '#d55e00', '--s2': '#009e73', '--s3': '#cc79a7', '--s4': '#56b4e9', '--s5': '#e69f00', '--s6': '#6b4fbb', '--s7': '#3d3d3d' };
+const FILE_COLOURS = { '--ink': '#000000', '--muted': '#565c60', '--surface': '#ffffff', '--na': '#7d868b', '--accent': '#006a85', '--bad': '#a32a12',
+  '--s0': '#0088a8', '--s1': '#c4123f', '--s2': '#e08a00', '--s3': '#5b35a8', '--s4': '#2e9e5f', '--s5': '#ee86ab', '--s6': '#8f4a0c', '--s7': '#8c9a00', '--s0-pale': '#b3dbe5' };
 const num = (x) => +x.toFixed(2);
 function svgFrom(fig, forFile) {
-  const col = (c) => (!c ? 'none' : forFile ? (FILE_COLOURS[c] || '#16201b') : `var(${c})`);
-  const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${fig.W.toFixed(0)}" height="${fig.H.toFixed(0)}" viewBox="0 0 ${fig.W.toFixed(0)} ${fig.H.toFixed(0)}" font-family="Instrument Sans, Helvetica, sans-serif" font-size="12.5" role="img" aria-label="${esc(fig.label || 'Phylogenetic tree')}">`];
+  const col = (c) => (!c ? 'none' : forFile ? (FILE_COLOURS[c] || '#000000') : `var(${c})`);
+  const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${fig.W.toFixed(0)}" height="${fig.H.toFixed(0)}" viewBox="0 0 ${fig.W.toFixed(0)} ${fig.H.toFixed(0)}" font-family="${forFile ? 'Helvetica, Arial, sans-serif' : 'OpenClade Text, Helvetica, sans-serif'}" font-size="${forFile ? 12.5 : 14.5}" role="img" aria-label="${esc(fig.label || 'Phylogenetic tree')}">`];
   if (forFile) out.push('<rect width="100%" height="100%" fill="#ffffff"/>');
   for (const p of fig.prims) {
     if (p.t === 'line') out.push(`<line x1="${num(p.x1)}" y1="${num(p.y1)}" x2="${num(p.x2)}" y2="${num(p.y2)}" stroke="${col(p.stroke)}" stroke-width="${p.w}" stroke-linecap="square"/>`);
-    else if (p.t === 'text') out.push(`<text x="${num(p.x)}" y="${num(p.y)}"${p.anchor && p.anchor !== 'start' ? ` text-anchor="${p.anchor}"` : ''}${p.size ? ` font-size="${p.size}"` : ''}${p.mono ? ' font-family="JetBrains Mono, monospace"' : ''}${p.bold ? ' font-weight="700"' : ''}${p.halo ? ` stroke="${col('--surface')}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"` : ''} fill="${col(p.fill)}">${esc(p.s)}</text>`);
+    else if (p.t === 'text') out.push(`<text x="${num(p.x)}" y="${num(p.y)}"${p.anchor && p.anchor !== 'start' ? ` text-anchor="${p.anchor}"` : ''}${p.size ? ` font-size="${p.size}"` : ''}${p.bold ? ' font-weight="700"' : ''}${p.halo ? ` stroke="${col('--surface')}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"` : ''} fill="${col(p.fill)}">${esc(p.s)}</text>`);
     else if (p.t === 'rect') out.push(`<rect x="${num(p.x)}" y="${num(p.y)}" width="${p.w}" height="${p.h}"${p.rx ? ` rx="${p.rx}"` : ''} fill="${col(p.fill)}"${p.stroke ? ` stroke="${col(p.stroke)}" stroke-width="${p.sw || 1}"` : ''}>${p.title ? `<title>${esc(p.title)}</title>` : ''}</rect>`);
     else if (p.t === 'circle') out.push(`<circle cx="${num(p.cx)}" cy="${num(p.cy)}" r="${p.r}" fill="${col(p.fill)}"${p.stroke ? ` stroke="${col(p.stroke)}"${p.sw ? ` stroke-width="${p.sw}"` : ''}` : ''}${p.dash ? ' stroke-dasharray="2 1.5"' : ''}/>`);
     else if (p.t === 'wedge') out.push(`<path d="M${num(p.cx)},${num(p.cy)} L${num(p.cx + p.r * Math.cos(p.a0))},${num(p.cy + p.r * Math.sin(p.a0))} A${p.r},${p.r} 0 ${p.a1 - p.a0 > Math.PI ? 1 : 0} 1 ${num(p.cx + p.r * Math.cos(p.a1))},${num(p.cy + p.r * Math.sin(p.a1))} Z" fill="${col(p.fill)}"/>`);
@@ -1396,7 +1501,7 @@ function svgFrom(fig, forFile) {
 const HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
 function pdfFrom(fig) {
   const H = fig.H, ops = [];
-  const rgb = (c) => { const h = FILE_COLOURS[c] || '#16201b'; return [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(' '); };
+  const rgb = (c) => { const h = FILE_COLOURS[c] || '#000000'; return [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(' '); };
   const f = (x) => (+x).toFixed(2);
   const pdfText = (s) => {
     let o = '';
@@ -1459,11 +1564,11 @@ function downloadBlob(blob, file) {
   setTimeout(() => { try { URL.revokeObjectURL(url); } catch (err) { /* not supported */ } }, 4000);
 }
 function flash(b, word) { const o = b.textContent; b.textContent = word; setTimeout(() => (b.textContent = o), 1200); }
-$('figSvg').addEventListener('click', (e) => { const fig = state.run && state.run.fig; if (!fig) return; downloadBlob(new Blob([svgFrom(fig, true)], { type: 'image/svg+xml;charset=utf-8' }), fileBase() + '-tree.svg'); flash(e.currentTarget, 'Saved'); });
-$('figPdf').addEventListener('click', (e) => { const fig = state.run && state.run.fig; if (!fig) return; downloadBlob(new Blob([pdfFrom(fig)], { type: 'application/pdf' }), fileBase() + '-tree.pdf'); flash(e.currentTarget, 'Saved'); });
+$('figSvg').addEventListener('click', (e) => { const fig = savedFigure(); if (!fig) return; downloadBlob(new Blob([svgFrom(fig, true)], { type: 'image/svg+xml;charset=utf-8' }), fileBase() + '-tree.svg'); flash(e.currentTarget, 'Saved'); });
+$('figPdf').addEventListener('click', (e) => { const fig = savedFigure(); if (!fig) return; downloadBlob(new Blob([pdfFrom(fig)], { type: 'application/pdf' }), fileBase() + '-tree.pdf'); flash(e.currentTarget, 'Saved'); });
 $('figPng').addEventListener('click', (e) => {
-  const fig = state.run && state.run.fig; if (!fig) return;
-  const btn = e.currentTarget, scale = 3; // about 300 dpi at the size shown
+  const fig = savedFigure(); if (!fig) return;
+  const btn = e.currentTarget, scale = Math.min(3, 12000 / Math.max(fig.W, fig.H)); // about 300 dpi at the size shown
   const img = new Image();
   img.onload = () => {
     try {
@@ -1488,9 +1593,156 @@ function bremerText(run, v) {
   return (run.data.iw ? d.toFixed(2) : (Number.isInteger(d) ? String(d) : d.toFixed(1))) + (v.searched ? '' : '?');
 }
 
+/* ---------- the matrix beside the tree ---------- */
+// One canvas, as wide as what is in view, repainted while scrolling: matrices can have thousands of columns.
+const ROW_H = 22, PLATE_TOP = 36, CELLS_IN_FILE = 60000;
+const canDraw = typeof CanvasRenderingContext2D !== 'undefined';
+function cellsShown() { return canDraw && $('showCells').checked; }
+const ruler = canDraw ? document.createElement('canvas').getContext('2d') : null;
+function labelWidth(names) { // room for the longest name, on screen and in a saved figure
+  if (!ruler) return Math.min(320, Math.max(...names.map((t) => t.length)) * 7.4 + 30);
+  let w = 0;
+  for (const font of ['14.5px "OpenClade Text", Helvetica, sans-serif', '12.5px Helvetica, Arial, sans-serif']) { ruler.font = font; for (const t of names) w = Math.max(w, ruler.measureText(t).width); }
+  return Math.min(320, w + 22);
+}
+// Before the first analysis the matrix is shown in file order, unstained: only shades of grey
+function drawRaw() {
+  const mx = state.mx, box = $('treebox');
+  $('pane-tree').classList.add('raw'); // nothing to choose or save yet
+  $('legend').innerHTML = '';
+  if (!mx) return;
+  if (!cellsShown()) { state.plate = null; drawCells(); box.innerHTML = '<div class="empty">Ready. Press <b>Run analysis</b> to find the tree.</div>'; return; }
+  const n = mx.taxa.length, H = PLATE_TOP + n * ROW_H, W = labelWidth(mx.taxa);
+  box.innerHTML = svgFrom({ W, H, label: 'Taxa of the matrix', prims: mx.taxa.map((t, i) => ({ t: 'text', x: 0, y: PLATE_TOP + i * ROW_H + 4.5, s: t, fill: '--ink' })) }, false);
+  state.plate = { mx, rows: mx.taxa.map((_, i) => i), H, stained: false, j: -1, off: [] };
+  drawCells();
+  $('legend').innerHTML = cellKey(mx).slice(0, -1).join('') + '<span>The rows move to their places on the tree, and take up colour, when the analysis has run</span>';
+}
+function usedSymbols(mx) {
+  if (!mx.used) { const u = new Set(); for (const r of mx.cells) for (const c of r) if (Array.isArray(c)) for (const x of c) if (x !== '-') u.add(x); mx.used = mx.symbols.filter((x) => u.has(x)); }
+  return mx.used;
+}
+const GREYS = [0.16, 0.72, 0.45, 0.88, 0.3, 0.58, 0.8, 0.38];
+function cellKey(mx) {
+  const used = usedSymbols(mx), raw = state.plate && !state.plate.stained;
+  const look = (x) => { const i = mx.symbols.indexOf(x); return raw ? `background:var(--ink);opacity:${GREYS[i % 8]}` : `background:var(${stateColor(x, mx)})${i ? '' : ';opacity:.32'}`; };
+  return [`<span class="st">${used.slice(0, 8).map((x) => `<span style="margin-right:12px"><span class="sw" style="${look(x)}"></span>${esc(x)}</span>`).join('')}– does not apply, blank unknown</span>`,
+    '<span>Click a column to colour the tree by that character</span>'];
+}
+let stainTimer = 0;
+function drawCells(fresh) {
+  cancelAnimationFrame(stainTimer);
+  const pl = state.plate, box = $('cells'), on = !!pl && cellsShown();
+  box.hidden = !on; $('plate').classList.toggle('with', on); $('cellTip').hidden = true;
+  if (!on) return;
+  const nc = pl.mx.nchar, small = narrow();
+  const cv = $('cellCanvas');
+  cv.style.width = '0px'; box.querySelector('.wide-as').style.width = '0px'; // so that the width measured is the room there is
+  const room = small ? 0 : Math.max(120, box.clientWidth);
+  pl.cw = clamp(small ? 11 : Math.floor(room / nc), 5, 18);
+  const total = pl.cw * nc; pl.W = small ? total : Math.min(room, total);
+  const dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(16e6 / (pl.W * pl.H)));
+  cv.width = Math.round(pl.W * dpr); cv.height = Math.round(pl.H * dpr); cv.style.width = pl.W + 'px'; cv.style.height = pl.H + 'px'; pl.dpr = dpr;
+  box.querySelector('.wide-as').style.width = total + 'px';
+  mark('on', pl.j); mark('over', -1);
+  if (pl.j >= 0 && !small) { const x = pl.j * pl.cw; if (x < box.scrollLeft || x + pl.cw > box.scrollLeft + pl.W) box.scrollLeft = x - pl.W / 2; }
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!fresh || still || nc * pl.rows.length > 40000) { paintCells(1); return; }
+  const t0 = performance.now(); // the stain runs across the matrix once, when a new result arrives
+  const step = (t) => { const p = clamp((t - t0) / 900, 0, 1); paintCells(p); if (p < 1 && state.plate === pl) stainTimer = requestAnimationFrame(step); };
+  paintCells(0); stainTimer = requestAnimationFrame(step);
+}
+function mark(cls, j) { // outline of one column
+  const el = $('cells').querySelector('i.' + cls), pl = state.plate;
+  if (j < 0 || !pl) { el.style.display = 'none'; return; }
+  el.style.cssText = `display:block;left:${j * pl.cw - (cls === 'on' ? 1 : 0)}px;width:${pl.cw + (cls === 'on' ? 1 : -1)}px;top:${PLATE_TOP - 13}px;height:${pl.rows.length * ROW_H + 4}px`;
+}
+const tickOf = (cw) => (cw >= 14 ? 5 : cw >= 8 ? 10 : 20);
+function paintCells(p) {
+  const pl = state.plate; if (!pl || !pl.W) return;
+  const g = $('cellCanvas').getContext('2d'), { mx, rows, cw, W, H } = pl, nc = mx.nchar;
+  const css = getComputedStyle(document.documentElement), c = (v) => css.getPropertyValue(v).trim();
+  const ink = c('--ink'), na = c('--na'), muted = c('--muted'), cols = STATE_COLORS.map(c);
+  const left = narrow() ? 0 : $('cells').scrollLeft, a = Math.max(0, Math.floor(left / cw)), b = Math.min(nc, Math.ceil((left + W) / cw));
+  const w = cw - (cw >= 7 ? 1 : 0), h = ROW_H - 2, tick = tickOf(cw);
+  g.setTransform(pl.dpr, 0, 0, pl.dpr, 0, 0); g.clearRect(0, 0, W, H);
+  g.font = '12px "OpenClade Text", Helvetica, sans-serif'; g.textAlign = 'center'; g.fillStyle = muted;
+  for (let j = a; j < b; j++) if ((j + 1) % tick === 0 && (pl.j < 0 || Math.abs(j - pl.j) * cw > 26)) { const x = j * cw - left + w / 2; g.fillText(String(j + 1), x, PLATE_TOP - 20); g.fillRect(Math.round(x), PLATE_TOP - 16, 1, 3); }
+  if (pl.j >= 0) { g.fillStyle = ink; g.font = '700 13px "OpenClade Text", Helvetica, sans-serif'; g.fillText(String(pl.j + 1), pl.j * cw - left + w / 2, PLATE_TOP - 19); }
+  for (let j = a; j < b; j++) {
+    const x = j * cw - left, dim = pl.off[j] ? 0.2 : pl.j >= 0 && j !== pl.j ? 0.3 : 1;
+    const wet = pl.stained ? clamp(p * 1.7 - 0.7 * (j / nc), 0, 1) : 0; // how far this column has taken up the stain
+    for (let r = 0; r < rows.length; r++) {
+      const cell = mx.cells[rows[r]][j], y = PLATE_TOP + r * ROW_H - h / 2;
+      if (cell === '?') continue;
+      const q = Array.isArray(cell) ? cell.filter((k) => k !== '-') : [];
+      if (!q.length) { g.globalAlpha = dim; g.fillStyle = na; g.fillRect(x + w * 0.2, y + h / 2 - 0.75, Math.max(2, w * 0.6), 1.5); continue; }
+      const hh = h / q.length;
+      for (let k = 0; k < q.length; k++) {
+        const i = mx.symbols.indexOf(q[k]), y1 = y + k * hh;
+        if (wet < 1) { g.globalAlpha = GREYS[i % 8] * dim * (1 - wet); g.fillStyle = ink; g.fillRect(x, y1, w, hh); }
+        if (wet > 0) { g.globalAlpha = (i || j === pl.j ? 1 : 0.32) * dim * wet; g.fillStyle = cols[i % 8]; g.fillRect(x, y1, w, hh); }
+      }
+    }
+  }
+  g.globalAlpha = 1;
+}
+$('cells').addEventListener('scroll', () => { $('cellTip').hidden = true; paintCells(1); }, { passive: true });
+function cellAt(e) {
+  const pl = state.plate; if (!pl || !pl.cw) return null;
+  const box = $('cells').getBoundingClientRect(), j = Math.floor((e.clientX - box.left + (narrow() ? 0 : $('cells').scrollLeft)) / pl.cw), r = Math.floor((e.clientY - box.top - PLATE_TOP + ROW_H / 2) / ROW_H);
+  return j < 0 || j >= pl.mx.nchar ? null : { pl, j, r };
+}
+$('cells').addEventListener('mousemove', (e) => {
+  const at = cellAt(e), tip = $('cellTip');
+  if (!at) { tip.hidden = true; mark('over', -1); return; }
+  const { pl, j, r } = at, mx = pl.mx, names = mx.stateLabels[j] || [];
+  mark('over', j);
+  const word = (x) => { const nm = !isNaN(+x) && names[+x]; return nm ? `${nm} (${x})` : `state ${x}`; };
+  let cell = '';
+  if (r >= 0 && r < pl.rows.length) { const v = mx.cells[pl.rows[r]][j], q = Array.isArray(v) ? v.filter((x) => x !== '-') : []; cell = `<br>${esc(mx.taxa[pl.rows[r]])}: ${v === '?' ? 'unknown (?)' : q.length ? esc(q.map(word).join(' or ')) : 'does not apply (–)'}`; }
+  tip.innerHTML = `<b>${j + 1}. ${esc(mx.charLabels[j] || 'Character ' + (j + 1))}</b>${pl.off[j] ? ' (excluded)' : ''}${cell}`;
+  tip.hidden = false;
+  const w = tip.offsetWidth; tip.style.left = clamp(e.clientX + 14, 4, window.innerWidth - w - 8) + 'px'; tip.style.top = (e.clientY + 18 + tip.offsetHeight > window.innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 18) + 'px';
+});
+$('cells').addEventListener('mouseleave', () => { $('cellTip').hidden = true; mark('over', -1); });
+function pickCharacter(j) {
+  if (!state.run || !state.run.trees || (j >= 0 && state.plate.off[j])) return;
+  $('mapChar').value = String(j); $('mapChar').dispatchEvent(new Event('change'));
+}
+$('cells').addEventListener('click', (e) => { const at = cellAt(e); if (at) pickCharacter(at.j === state.plate.j ? -1 : at.j); });
+$('cells').addEventListener('keydown', (e) => {
+  const pl = state.plate; if (!pl || !['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) return;
+  e.preventDefault();
+  if (e.key === 'Escape') { pickCharacter(-1); return; }
+  const d = e.key === 'ArrowLeft' ? -1 : 1;
+  for (let j = pl.j < 0 ? (d > 0 ? 0 : pl.mx.nchar - 1) : pl.j + d; j >= 0 && j < pl.mx.nchar; j += d) if (!pl.off[j]) { pickCharacter(j); return; }
+});
+$('showCells').addEventListener('change', () => { store.set('matrix', $('showCells').checked ? '1' : '0'); redraw(); });
+if (window.matchMedia) { const m = window.matchMedia('(prefers-color-scheme: dark)'); if (m.addEventListener) m.addEventListener('change', () => { if (cellsShown()) paintCells(1); }); }
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => redraw());
+// The figure to save: the tree as shown and, if it is shown and not too large, the matrix
+function savedFigure() {
+  const run = state.run, fig = run && run.fig, pl = state.plate; if (!fig) return null;
+  if (!pl || !cellsShown() || pl.rows.length * pl.mx.nchar > CELLS_IN_FILE) return fig;
+  const mx = pl.mx, nc = mx.nchar, cw = clamp(pl.cw || 8, 5, 14), w = cw - (cw >= 7 ? 1 : 0), h = ROW_H - 2, ox = fig.W + 6, prims = [], tick = tickOf(cw);
+  for (let j = 0; j < nc; j++) {
+    const x = ox + j * cw, sel = j === pl.j;
+    if (sel || ((j + 1) % tick === 0 && (pl.j < 0 || Math.abs(j - pl.j) * cw > 26))) prims.push({ t: 'text', x: x + w / 2, y: PLATE_TOP - 18, s: String(j + 1), anchor: 'middle', size: 10, bold: sel, fill: sel ? '--ink' : '--muted' });
+    for (let r = 0; r < pl.rows.length; r++) {
+      const cell = mx.cells[pl.rows[r]][j], y = PLATE_TOP + r * ROW_H - h / 2, q = Array.isArray(cell) ? cell.filter((k) => k !== '-') : [];
+      if (cell === '?') continue;
+      if (!q.length) { prims.push({ t: 'rect', x: x + w * 0.2, y: y + h / 2 - 0.75, w: num(w * 0.6), h: 1.5, fill: '--na' }); continue; }
+      q.forEach((k, i) => { const c = stateColor(k, mx); prims.push({ t: 'rect', x, y: y + (i * h) / q.length, w, h: num(h / q.length), fill: c === '--s0' && !sel ? '--s0-pale' : c }); });
+    }
+  }
+  return { W: ox + nc * cw + 6, H: fig.H, prims: fig.prims.concat(prims), label: 'Phylogenetic tree and character matrix' };
+}
+
 function drawTree() {
   const run = state.run; if (!run || !run.trees) return;
   const { mx, data } = run; const n = mx.taxa.length;
+  $('pane-tree').classList.remove('raw');
   const { root, isBinary, tree, kind, index, mono } = currentTreeNode();
   const j = +$('mapChar').value;
   let fin = null;
@@ -1500,17 +1752,17 @@ function drawTree() {
   numberNodes(root);
   // layout
   let maxDepth = 0, leafY = 0;
-  const rowH = 22, padT = 18, padL = 14;
+  const cells = cellsShown(), rowH = ROW_H, padT = cells ? PLATE_TOP : 18, padL = 6, rows = [];
   (function place(node, depth) {
     node.depth = depth; maxDepth = Math.max(maxDepth, depth);
-    if (typeof node.tip === 'number') { node.y = padT + leafY++ * rowH; return; }
+    if (typeof node.tip === 'number') { node.y = padT + leafY++ * rowH; rows.push(node.tip); return; }
     node.children.forEach((c) => place(c, depth + 1));
     node.y = (node.children[0].y + node.children[node.children.length - 1].y) / 2;
   })(root, 0);
-  const longest = Math.max(...mx.taxa.map((t) => t.length));
-  const labelW = Math.min(320, longest * 7.4 + 30);
-  const boxW = Math.max(320, $('treebox').clientWidth - 2);
-  const treeW = Math.max(160, Math.min(maxDepth * 56, boxW - labelW - padL)); // up to 56 px per level, so support values have room
+  const labelW = labelWidth(mx.taxa);
+  const boxW = Math.max(320, $('plate').clientWidth);
+  // up to 56 px per level, so support values have room; with the matrix beside it the tree takes at most about two fifths
+  const treeW = Math.max(150, Math.min(maxDepth * (cells ? 44 : 56), (cells ? (narrow() ? 230 : Math.max(330, boxW * 0.42)) : boxW) - labelW - padL));
   const xOf = (d) => padL + (maxDepth ? (d / maxDepth) * treeW : 0);
   const tipX = xOf(maxDepth);
   (function setX(node) { node.x = typeof node.tip === 'number' ? tipX : xOf(node.depth); if (node.children) node.children.forEach(setX); })(root);
@@ -1518,13 +1770,16 @@ function drawTree() {
   const sup = run.support ? run.support.freq : null, bre = run.bremer ? run.bremer.map : null;
   const mpFreq = kind === 'majority';
   const lines = [], labels = [], marks = [], dots = [], tl = [];
+  // with a character chosen, each branch takes the colour of the state at its end; grey where it is open or does not apply
+  const stain = (x) => { if (!fin) return '--ink'; const q = statesAt(x); if (!Array.isArray(q)) return '--na'; const a = q.filter((y) => y !== '-'); return a.length === 1 ? stateColor(a[0], data) : '--na'; };
   const statesAt = (x) => { const id = typeof x.tip === 'number' ? x.tip : x.node; return id === undefined ? null : E.charStatesAt(data, fin, id, j); };
   (function edges(node) {
     if (!node.children) return;
     const ys = node.children.map((c) => c.y);
-    lines.push({ t: 'line', x1: node.x, y1: Math.min(...ys), x2: node.x, y2: Math.max(...ys), stroke: '--ink', w: 1.4 });
+    const own = stain(node);
+    lines.push({ t: 'line', x1: node.x, y1: Math.min(...ys), x2: node.x, y2: Math.max(...ys), stroke: own, w: fin ? 2.6 : 1.4 });
     for (const c of node.children) {
-      lines.push({ t: 'line', x1: node.x, y1: c.y, x2: c.x, y2: c.y, stroke: '--ink', w: 1.4 });
+      lines.push({ t: 'line', x1: node.x, y1: c.y, x2: c.x, y2: c.y, stroke: stain(c), w: fin ? 2.6 : 1.4 });
       if (fin) {
         const ps = statesAt(node), cs = statesAt(c);
         // with gaps as an extra state the gap is a state like any other, so changes to and from it count
@@ -1533,7 +1788,7 @@ function drawTree() {
         if (pa.length && ca.length && !pa.some((x) => ca.includes(x))) {
           const mx2 = (node.x + c.x) / 2;
           marks.push({ t: 'rect', x: mx2 - 2, y: c.y - 7, w: 4, h: 14, fill: '--ink' });
-          marks.push({ t: 'text', x: mx2, y: c.y - 10, s: `${pa.join('/')}→${ca.join('/')}`, anchor: 'middle', size: 10, mono: true, fill: '--ink' });
+          marks.push({ t: 'text', x: mx2, y: c.y - 10, s: `${pa.join('/')}→${ca.join('/')}`, anchor: 'middle', size: 10, fill: '--ink' });
         }
       }
       edges(c);
@@ -1545,11 +1800,11 @@ function drawTree() {
       let val = null;
       if (sup) { const f = sup.get(key); val = f ? Math.round(f * 100) : '<5'; if (typeof val === 'number' && val < 5) val = '<5'; }
       else if (mpFreq && node.support != null) val = Math.round(node.support * 100);
-      if (val !== null) labels.push({ t: 'text', x: node.x - 4, y: node.y - 4, s: String(val), anchor: 'end', size: 10.5, mono: true, fill: '--muted', halo: true });
+      if (val !== null) labels.push({ t: 'text', x: node.x - 4, y: node.y - 4, s: String(val), anchor: 'end', size: 10.5, fill: '--muted', halo: true });
       const b = bre ? bremerText(run, bre.get(key)) : null;
-      if (b !== null) labels.push({ t: 'text', x: node.x - 4, y: node.y + 12, s: b, anchor: 'end', size: 10.5, mono: true, fill: '--accent', halo: true });
+      if (b !== null) labels.push({ t: 'text', x: node.x - 4, y: node.y + 12, s: b, anchor: 'end', size: 10.5, fill: '--accent', halo: true });
     }
-    if (showNums && node.num) labels.push({ t: 'text', x: node.x + 5, y: node.y - 5, s: String(node.num), size: 10, mono: true, bold: true, fill: '--accent', halo: true });
+    if (showNums && node.num) labels.push({ t: 'text', x: node.x + 5, y: node.y - 5, s: String(node.num), size: 10, bold: true, fill: '--accent', halo: true });
   })(root);
   if (fin) (function nodes(node) {
     const syms = statesAt(node), x = node.x, y = node.y;
@@ -1564,12 +1819,13 @@ function drawTree() {
     if (node.children) node.children.forEach(nodes);
   })(root);
   (function tips(node) {
-    if (typeof node.tip === 'number') tl.push({ t: 'text', x: node.x + (fin ? 9 : 6), y: node.y + 4, s: mx.taxa[node.tip], fill: '--ink' });
+    if (typeof node.tip === 'number') tl.push({ t: 'text', x: node.x + (fin ? 9 : 6), y: node.y + 4.5, s: mx.taxa[node.tip], fill: '--ink' });
     else node.children.forEach(tips);
   })(root);
   run.fig = { W, H, prims: lines.concat(labels, marks, dots, tl), label: 'Phylogenetic tree' };
   $('treebox').innerHTML = svgFrom(run.fig, false);
-  run.lastSVG = svgFrom(run.fig, true);
+  state.plate = { mx, rows, H, stained: true, j: fin ? j : -1, off: data.charCols.map((c) => !c.length) };
+  drawCells(!run.stained); run.stained = true;
   // legend & char info
   const lg = [];
   const treeNo = kind[0] === 'c' ? run.col[index].from[0] + 1 : index + 1;
@@ -1577,16 +1833,17 @@ function drawTree() {
     const used = new Set();
     for (let t = 0; t < n; t++) { const c = mx.cells[t][j]; if (Array.isArray(c)) c.forEach((x) => { if (x !== '-') used.add(x); }); }
     const sl = mx.stateLabels[j] || [];
-    [...used].sort().forEach((sym) => { const idx = +sym; const nm = !isNaN(idx) && sl[idx] ? ` ${sl[idx]}` : ''; lg.push(`<span><span class="sw" style="background:var(${stateColor(sym, data)})"></span>${esc(sym)}${esc(nm)}</span>`); });
-    lg.push(`<span><span class="sw" style="border:1.6px solid var(--na);background:var(--surface)"></span>inapplicable</span>`);
-    lg.push(`<span><span class="sw" style="border:1px dashed var(--muted);background:var(--surface)"></span>missing</span>`);
-    lg.push(`<span>▮ a→b change on branch</span>`);
+    [...used].sort().forEach((sym) => { const idx = +sym; const nm = !isNaN(idx) && sl[idx] ? ` ${sl[idx]}` : ''; lg.push(`<span class="st"><span class="sw" style="background:var(${stateColor(sym, data)})"></span>${esc(sym)}${esc(nm)}</span>`); });
+    lg.push('<span><span class="sw" style="border:1.6px solid var(--na);border-radius:50%;background:var(--surface)"></span>does not apply (–)</span>');
+    lg.push('<span><span class="sw" style="border:1px dashed var(--muted);border-radius:50%;background:var(--surface)"></span>unknown (?)</span>');
+    lg.push('<span>▮ change on this branch</span>', '<span>Grey branch: more than one state is equally good, or none applies</span>');
     const steps = sc.charSteps(tree)[j], isNA = data.charNA[j], ord = data.charOrdered[j];
     const ci = !isNA && steps ? (run.cstats.minC[j] / steps).toFixed(2) : null;
-    $('charInfo').innerHTML = `<div class="charinfo"><div class="t">${j + 1}. ${esc(charName(j))}</div>
-      <div class="hint" style="color:var(--ink)">${steps} step${steps === 1 ? '' : 's'} on tree ${treeNo}${ci ? ` (CI ${ci})` : ''}, ${isNA ? 'scored with the inapplicable algorithm' : ord ? 'scored as ordered (additive)' : 'scored as unordered (Fitch)'}${ord && isNA ? ', ordered' : ''}. This is one of the most parsimonious reconstructions; a split dot means more than one state is equally good there.</div></div>`;
+    $('charInfo').innerHTML = `<div class="charinfo"><span class="t">${j + 1}. ${esc(charName(j))}</span>
+      <span>${steps} step${steps === 1 ? '' : 's'} on tree ${treeNo}${ci ? ` (CI ${ci})` : ''}, ${isNA ? 'scored with the inapplicable algorithm' : ord ? 'scored as ordered (additive)' : 'scored as unordered (Fitch)'}${ord && isNA ? ', ordered' : ''}. One of the most parsimonious reconstructions.</span></div>`;
   } else {
     $('charInfo').innerHTML = '';
+    if (cells) lg.push(...cellKey(mx));
     if (sup) lg.push(`<span>Numbers above branches: ${run.support.method} frequency (%) from ${run.support.replicates} replicates</span>`);
     else if (kind === 'majority') lg.push('<span>Numbers on nodes: % of most parsimonious trees containing the clade</span>');
     if (bre) lg.push(`<span>Numbers below branches: Bremer support${data.iw ? ' (difference in fit)' : ' (steps)'}${run.bremer.timedOut ? '; “?” = not searched before the time limit' : ''}${[...bre.values()].some((v) => v.enforced) ? '; “c” = enforced by a constraint' : ''}</span>`);
@@ -1597,7 +1854,7 @@ function drawTree() {
   if (!mono) lg.push('<span class="warnword">The outgroup taxa do not form a group in this tree, so it is rooted on ' + esc(run.settings.outgroup) + ' alone</span>');
   $('legend').innerHTML = lg.join('');
 }
-window.addEventListener('resize', () => { clearTimeout(window.__rt); window.__rt = setTimeout(() => { drawTree(); drawCompareTree(); }, 150); });
+window.addEventListener('resize', () => { clearTimeout(window.__rt); window.__rt = setTimeout(() => { redraw(); drawCompareTree(); }, 150); });
 
 function buildCharTable() {
   const run = state.run, { data } = run;
@@ -1707,13 +1964,13 @@ function buildCheck() {
   if (st.weighted) set.push(`<li>${plural(st.weighted, 'character')} with a weight other than 1: ${esc(mx.weights.map((w, i) => (w !== 1 ? `${i + 1} (×${w})` : null)).filter(Boolean).slice(0, 30).join(', '))}${st.weighted > 30 ? ', …' : ''}</li>`);
   if (st.excluded) set.push(`<li>${plural(st.excluded, 'excluded character')}: ${esc(rangesOf(mx.excluded))}</li>`);
   if (mx.concavity) set.push(`<li>Implied weighting, k = ${mx.concavity}</li>`);
-  h.push(`<div class="cmp-section"><h3>Settings in the file</h3>${set.length ? `<ul class="plainlist">${set.join('')}</ul><p class="hint">These are applied. Change them under Characters and Character weighting in step 2.</p>` : '<p class="hint">The file sets no ordered characters, weights or exclusions. If the original study ordered some characters, enter them under Characters in step 2.</p>'}</div>`);
+  h.push(`<div class="cmp-section"><h2 class="sub">Settings in the file</h2>${set.length ? `<ul class="plainlist">${set.join('')}</ul><p class="hint">These are applied. Change them under Characters and Weighting in step 2.</p>` : '<p class="hint">The file sets no ordered characters, weights or exclusions. If the original study ordered some characters, enter them under Characters in step 2.</p>'}</div>`);
   // coding check
   const L = state.lint;
-  if (!L) h.push('<div class="cmp-section"><h3>Coding of gaps</h3><p class="hint">This matrix has no gap (–) tokens, so there is nothing to check.</p></div>');
+  if (!L) h.push('<div class="cmp-section"><h2 class="sub">Coding of gaps</h2><p class="hint">This matrix has no gap (–) tokens, so there is nothing to check.</p></div>');
   else {
     const hard = L.counts['scored-parent-absent'] + L.counts['gap-parent-present'], soft = L.counts['gap-parent-unknown'] + L.counts['missing-parent-absent'];
-    h.push(`<div class="cmp-section"><h3>Coding of gaps</h3>
+    h.push(`<div class="cmp-section"><h2 class="sub">Coding of gaps</h2>
       <p class="headline">${hard ? `<b>${plural(hard, 'cell')}</b> contradict${hard === 1 ? 's' : ''} the character ${hard === 1 ? 'it depends' : 'they depend'} on.` : 'No cell contradicts the character it depends on.'}</p>
       <p class="hint">${L.withGaps} characters have gaps. For ${L.withParent} of them another character explains where the gaps are (for example “tail: absent” explains the gaps of “tail colour”); OpenClade worked this out from the pattern of gaps, so check the pairs below before changing anything. ${soft ? `${plural(soft, 'further cell')} ${soft === 1 ? 'is' : 'are'} worth a look.` : ''} ${L.noParent ? `${plural(L.noParent, 'character')} with gaps ${L.noParent === 1 ? 'has' : 'have'} no such character; the inapplicable algorithm works best when the presence of the structure is itself a character.` : ''}</p></div>`);
     const rows = [], tsv = ['character\tcontrolled_by\tstate_meaning_absent\tagreement\ttaxon\tproblem'];
@@ -1748,7 +2005,7 @@ const longText = new Map(); // full text of exports too long to show
 const SHOW = 100000;
 function exportBlock(id, title, text, file) {
   if (text.length > SHOW) { longText.set(id, text); text = text.slice(0, SHOW) + `\n… shown in part (${(longText.get(id).length / 1e6).toFixed(1)} MB in all). Download or Copy gives the whole text.`; } else longText.delete(id);
-  return `<div class="export"><div class="head"><span class="lbl">${esc(title)}</span><span class="btns"><button class="small" data-download="${id}" data-file="${esc(file)}">Download</button><button class="small" data-copy="${id}">Copy</button></span></div><textarea id="${id}" readonly spellcheck="false" aria-label="${esc(title)}">${esc(text)}</textarea></div>`;
+  return `<div class="export"><div class="head"><span class="lbl">${esc(title)}</span><span class="btns"><button class="quiet" data-view="${id}" aria-expanded="false" aria-controls="${id}">View</button><button class="small" data-copy="${id}">Copy</button><button class="small" data-download="${id}" data-file="${esc(file)}">Download</button></span></div><textarea id="${id}" readonly spellcheck="false" aria-label="${esc(title)}" hidden>${esc(text)}</textarea></div>`;
 }
 // Newick of a nested {children|tip} structure with a label per clade (label(key) -> text or null)
 function nestedNewickLabels(node, names, n, label) {
@@ -1788,10 +2045,10 @@ function buildExports() {
   blocks.push(['R script to re-score these trees in TreeSearch', rScript(run), base + '-treesearch.R']);
   blocks.push(['MrBayes file for a Bayesian analysis of the same matrix (Mk model)', mrBayes(run), base + '-mrbayes.nex']);
   blocks.push(['TNT script to repeat the search in TNT', tntScript(run), base + '.tnt']);
-  blocks.push(['Tree figure as shown in the Tree tab (SVG, for Inkscape or Illustrator)', run.lastSVG || '', base + '-tree.svg']);
-  $('exports').innerHTML = `<div class="share" id="share"><div class="fhead"><span class="lbl">Links that open this matrix with these settings</span><a class="ask" href="${DOCS}#links" target="_blank" rel="noopener" aria-label="Links, in the user guide (opens in a new tab)" title="Links that open a matrix (user guide)">?</a></div>
+  blocks.push(['Figure as shown in the Tree tab (SVG, for Inkscape or Illustrator; PNG and PDF are above the tree)', svgFrom(savedFigure(), true), base + '-tree.svg']);
+  $('exports').innerHTML = `<div class="share" id="share"><span class="lbl">Links that open this matrix with these settings</span>
     <div class="row" style="align-items:center;gap:8px">${state.address ? '<button class="small" id="linkAddress">Copy link to the file</button>' : ''}<button class="small" id="linkData">Copy link with the matrix in it</button></div>
-    <p class="hint" id="linkNote">${state.address ? 'The first link opens the file from where it is now. The second holds' : 'The link holds'} the matrix itself, compressed, after a # sign. That part of an address is never sent to a server, but anyone who has the link has your matrix.</p></div>` + '<p class="hint">The figure can also be saved as PNG or PDF with the buttons above the tree in the Tree tab.</p>' + blocks.map(([h, txt, file], i) => exportBlock('exp' + i, h, txt, file)).join('');
+    <p class="hint" id="linkNote">${state.address ? 'The first link opens the file from where it is now. The second holds' : 'The link holds'} the matrix itself, compressed, after a # sign. That part of an address is never sent to a server, but anyone who has the link has your matrix.</p></div>` + blocks.map(([h, txt, file], i) => exportBlock('exp' + i, h, txt, file)).join('');
   run.exportSVGIndex = blocks.length - 1;
   const copy = async (make, said) => {
     let link; try { link = await make(); } catch (e) { $('linkNote').textContent = 'The link could not be made.'; return; }
@@ -2016,7 +2273,7 @@ function buildComparison() {
     return `<tr><td>${key(r.treatment)}</td><td class="num">${fmtScore(r)}</td><td class="num">${r.trees.length}${r.trees.length >= s.maxTrees ? '+' : ''}</td><td class="num">${R.strict[i].size}</td><td class="num">${r.hits != null ? r.hits + ' of ' + r.reps : '–'}</td><td class="num">${((r.elapsed || 0) / 1000).toFixed(1)} s</td><td>${notes.join(', ') || '–'}</td></tr>`;
   });
   const title = cmp.gapsOnly && runs.length === 3 ? 'The three analyses' : `The ${runs.length} analyses`;
-  h.push(`<div class="cmp-section"><h3>${title}</h3><div class="tablewrap"><table class="plain"><thead><tr><th>${cmp.gapsOnly ? 'Gaps treated as' : 'Analysis'}</th><th class="num">${cmp.plan.some((a) => a.concavity) ? 'Length or fit' : 'Tree length'}</th><th class="num">MPTs</th><th class="num">Clades in strict consensus</th><th class="num" title="Replicates that found the best score, of those used">Found in</th><th class="num">Time</th><th>Notes</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+  h.push(`<div class="cmp-section"><h2 class="sub">${title}</h2><div class="tablewrap"><table class="plain"><thead><tr><th>${cmp.gapsOnly ? 'Gaps treated as' : 'Analysis'}</th><th class="num">${cmp.plan.some((a) => a.concavity) ? 'Length or fit' : 'Tree length'}</th><th class="num">MPTs</th><th class="num">Clades in strict consensus</th><th class="num" title="Replicates that found the best score, of those used">Found in</th><th class="num">Time</th><th>Notes</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
     <p class="hint">Scores are not comparable between rows: each analysis counts differently. Each search ran at least ${s.minReps} replicates and went on until its best score had been found ${s.hits} times; the trees were then combined until ${s.mix} tries in a row brought no new tree, with ${s.timeLimit / 1000} s and up to ${s.maxTrees} trees per analysis.</p></div>`);
   const notes = [];
   if (runs.some((r) => r.timedOut || r.stopped || r.trees.length >= s.maxTrees)) notes.push(`<p class="note warn">At least one search hit a limit (see Notes). Some differences may then come from an incomplete search rather than from the ${cmp.gapsOnly ? 'gap treatment' : 'choice of analysis'}. For a paper, raise the time limit or the trees to keep under More settings, and check that a second seed gives the same answer.</p>`);
@@ -2024,11 +2281,11 @@ function buildComparison() {
   if (ina && !ina.data.naChars.length) notes.push('<p class="note">No character has three or more gap tokens, so the inapplicable algorithm is not applied: those analyses score gaps as missing, exactly like the missing-data treatment.</p>');
   h.push(notes.join(''));
   // tree
-  h.push(`<div class="cmp-section"><h3>Where the trees differ</h3>
+  h.push(`<div class="cmp-section"><h2 class="sub">Where the trees differ</h2>
     <div class="toolbar"><div class="field"><label for="cmpView">Show strict consensus for</label><select id="cmpView">${runs.map((r, i) => `<option value="${i}">${esc(r.treatment.name)}</option>`).join('')}</select></div></div>
     <div class="treebox" id="cmpTree"></div><div class="legend" id="cmpLegend"></div><div id="cmpNote"></div></div>`);
   // clade table
-  h.push(`<div class="cmp-section"><h3>Clades that depend on the ${cmp.gapsOnly ? 'gap treatment' : 'analysis'}</h3>
+  h.push(`<div class="cmp-section"><h2 class="sub">Clades that depend on the ${cmp.gapsOnly ? 'gap treatment' : 'analysis'}</h2>
     <label class="check"><input type="checkbox" id="cmpShared"${cmp.showShared ? ' checked' : ''}> Also list clades found under ${allWord}</label>
     <div class="tablewrap" id="cmpTable"></div>
     <p class="hint">Click a row to highlight that clade's taxa on the tree. Clades are from the strict consensus of each analysis's most parsimonious trees.</p></div>`);
@@ -2043,7 +2300,7 @@ function buildComparison() {
   // the reference consensus with, on each clade, how many analyses recover it
   const vi0 = 0, counts = new Map(R.clades.map((c) => [c.key, c.present.filter(Boolean).length]));
   ex.push([`Strict consensus of the first analysis, each clade labelled with the number of analyses (of ${runs.length}) that recover it (Newick)`, nestedNewickLabels(R.consensus[vi0], taxa, n, (k) => String(counts.get(k) || 0)), `${base}-robustness.nwk`]);
-  h.push(`<div class="cmp-section"><h3>For your paper</h3>
+  h.push(`<div class="cmp-section"><h2 class="sub">For your paper</h2>
     <div class="export"><div class="head"><span class="lbl">Methods and results sentences</span><button class="small" data-copy="cmpMethods">Copy</button></div><div class="methods" id="cmpMethods">${esc(compareMethods(cmp))}</div></div>
     ${ex.map(([t, txt, file], i) => exportBlock('cmpExp' + i, t, txt, file)).join('')}</div>`);
   box.innerHTML = h.join('');
@@ -2103,7 +2360,7 @@ function drawCompareTree() {
       (changed ? red : lines).push(`<line x1="${x1}" y1="${c.y}" x2="${x2}" y2="${c.y}"/>`);
       if (changed) {
         const tip = `Found with ${pr.map((p, i) => (p ? runs[i].treatment.name.toLowerCase() : null)).filter(Boolean).join('; ') || 'none'}. Not with ${pr.map((p, i) => (p ? null : runs[i].treatment.name.toLowerCase())).filter(Boolean).join('; ')}`;
-        if (many) marks.push(`<g><title>${esc(tip)}</title><text x="${x2 - 4}" y="${c.y - 4}" text-anchor="end" font-size="10.5" font-family="JetBrains Mono, monospace" fill="var(--bad)">${pr.filter(Boolean).length}/${pr.length}</text></g>`);
+        if (many) marks.push(`<g><title>${esc(tip)}</title><text x="${x2 - 4}" y="${c.y - 4}" text-anchor="end" font-size="10.5" fill="var(--bad)">${pr.filter(Boolean).length}/${pr.length}</text></g>`);
         else {
           const w = 6, gap = 2, total = pr.length * w + (pr.length - 1) * gap, mx0 = (x1 + x2) / 2 - total / 2;
           marks.push(`<g><title>${esc(tip)}</title>${pr.map((p, i) => `<rect x="${(mx0 + i * (w + gap)).toFixed(1)}" y="${c.y - 10}" width="${w}" height="${w}" rx="1" fill="${p ? `var(${runs[i].treatment.color})` : 'var(--surface)'}" stroke="${p ? `var(${runs[i].treatment.color})` : 'var(--na)'}" stroke-width="1"/>`).join('')}</g>`);
@@ -2119,7 +2376,7 @@ function drawCompareTree() {
       tl.push(`<text x="${tipX + 6}" y="${node.y + 4}" fill="${on ? 'var(--accent)' : 'var(--ink)'}"${on ? ' font-weight="700"' : ''}>${esc(taxa[node.tip])}</text>`);
     } else node.children.forEach(tips);
   })(root);
-  $('cmpTree').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${W.toFixed(0)}" height="${H.toFixed(0)}" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" font-family="Instrument Sans, Helvetica, sans-serif" font-size="12.5" role="img" aria-label="Strict consensus tree, ${esc(runs[vi].treatment.label)}, with ${cmp.gapsOnly ? 'treatment' : 'analysis'}-dependent clades marked">` +
+  $('cmpTree').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${W.toFixed(0)}" height="${H.toFixed(0)}" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" font-family="OpenClade Text, Helvetica, sans-serif" font-size="14.5" role="img" aria-label="Strict consensus tree, ${esc(runs[vi].treatment.label)}, with ${cmp.gapsOnly ? 'treatment' : 'analysis'}-dependent clades marked">` +
     `<g stroke="var(--ink)" stroke-width="1.4" stroke-linecap="square">${lines.join('')}</g><g stroke="var(--bad)" stroke-width="2.6" stroke-linecap="square">${red.join('')}</g>${marks.join('')}${tl.join('')}</svg>`;
   $('cmpLegend').innerHTML = `<span><span class="sw" style="background:var(--bad);border-radius:1px;height:3px;width:16px;vertical-align:3px"></span>clade not found under every ${cmp.gapsOnly ? 'treatment' : 'analysis'}</span>` +
     (many ? `<span>k/${runs.length}: number of analyses that recover the clade</span>` : runs.map((r) => `<span><span class="sw" style="background:var(${r.treatment.color});border-radius:1px"></span>found with ${esc(cmp.gapsOnly ? r.treatment.label : r.treatment.name.toLowerCase())}</span>`).join('') +
@@ -2153,7 +2410,7 @@ function compareMethods(cmp) {
 const TABS = ['tree', 'chars', 'syn', 'gaps', 'check', 'export', 'methods'];
 function selectTab(name) {
   TABS.forEach((t) => { $('tab-' + t).setAttribute('aria-selected', String(t === name)); $('pane-' + t).hidden = t !== name; });
-  if (name === 'tree') drawTree();
+  if (name === 'tree') redraw();
   if (name === 'gaps') drawCompareTree();
   if (name === 'syn' && state.run && state.run.trees) { if (!$('nodeNums').checked) { $('nodeNums').checked = true; } buildSyn(); }
   if (name === 'export' && state.run && state.run.trees) buildExports();
@@ -2164,8 +2421,12 @@ document.addEventListener('click', (e) => {
   const el = $(b.dataset.copy);
   const text = longText.get(b.dataset.copy) || (el.value !== undefined ? el.value : el.textContent);
   const done = () => { const o = b.textContent; b.textContent = 'Copied'; setTimeout(() => (b.textContent = o), 1200); };
-  const fallback = () => { if (el.select) { el.focus(); el.select(); } else { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } b.textContent = 'Press Ctrl/⌘+C'; setTimeout(() => (b.textContent = 'Copy'), 2000); };
+  const fallback = () => { el.hidden = false; if (el.select) { el.focus(); el.select(); } else { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } b.textContent = 'Press Ctrl/⌘+C'; setTimeout(() => (b.textContent = 'Copy'), 2000); };
   try { navigator.clipboard.writeText(text).then(done, fallback); } catch (err) { fallback(); }
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-view]'); if (!b) return;
+  const el = $(b.dataset.view); el.hidden = !el.hidden; b.textContent = el.hidden ? 'View' : 'Hide'; b.setAttribute('aria-expanded', String(!el.hidden));
 });
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-download]'); if (!b) return;
@@ -2176,28 +2437,20 @@ document.addEventListener('click', (e) => {
 });
 
 /* ---------- layout helpers ---------- */
+$('setsToggle').addEventListener('click', () => { const on = document.body.classList.toggle('sets-open'); $('setsToggle').textContent = on ? 'Done' : 'Change'; $('setsToggle').setAttribute('aria-expanded', String(on)); });
 // "Hide settings" gives the results the whole width; the settings come back with the same button.
 $('wide').addEventListener('click', () => {
   const on = !document.body.classList.contains('wide');
   document.body.classList.toggle('wide', on);
   $('wide').textContent = on ? 'Show settings' : 'Hide settings';
   $('wide').setAttribute('aria-pressed', String(on));
-  drawTree(); drawCompareTree();
+  redraw(); drawCompareTree();
 });
 // On phones the Run panel scrolls away, so the status is repeated above the results.
-new MutationObserver(() => { $('resStatus').textContent = $('progress').hidden ? '' : $('progText').textContent; })
+new MutationObserver(() => { $('resStatus').textContent = $('progress').hidden || /^(Finished|Compared|Scored)/.test($('progText').textContent) ? '' : $('progText').textContent; })
   .observe($('progress'), { subtree: true, childList: true, characterData: true, attributes: true });
-const narrow = () => !!(window.matchMedia && window.matchMedia('(max-width: 900px)').matches);
 ['run', 'compare', 'planRun'].forEach((id) => $(id).addEventListener('click', () => { if (narrow() && $('results').scrollIntoView) $('results').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
 $('welcomeClose').addEventListener('click', () => { $('welcome').hidden = true; store.set('welcomeDismissed', '1'); });
-// A fade at the foot of steps 1-2 shows when more settings are below the fold.
-const setupEl = $('setup');
-const markMore = () => setupEl.classList.toggle('more-below', setupEl.scrollHeight - setupEl.scrollTop - setupEl.clientHeight > 4);
-setupEl.addEventListener('scroll', markMore, { passive: true });
-window.addEventListener('resize', markMore);
-setupEl.addEventListener('toggle', markMore, true);
-if (window.ResizeObserver) new ResizeObserver(markMore).observe(setupEl.firstElementChild);
-
 /* ---------- links that open a matrix ---------- */
 // #matrix=<address>&gap=...&run=1   a matrix file on the web, with the settings that differ from the defaults
 // #a=<data>&run=1                   the matrix and settings themselves, compressed. What follows # is never sent to a server.
@@ -2210,7 +2463,7 @@ function rawAddress(u) { // the address of the file itself, for pages that only 
   if (m) return `https://zenodo.org/api/records/${m[1]}/files/${m[2]}/content`;
   return u;
 }
-function linkProblem(html) { $('dataInfo').innerHTML = `<div class="msgs"><div class="msg err">${html}</div></div>`; $('resWhat').textContent = 'The link could not be opened. See step 1 for what went wrong.'; }
+function linkProblem(html) { $('dataInfo').innerHTML = `<div class="msgs"><div class="msg err">${html}</div></div>`; setTitle('The link could not be opened'); $('resWhat').textContent = 'Step 1 says what went wrong.'; }
 // form: settings from the link, applied on top of those that the matrix brings
 function takeLinked(text, name, citation, form, run) {
   $('sample').value = ''; $('welcome').hidden = true; state.example = false;
@@ -2290,12 +2543,13 @@ window.addEventListener('hashchange', () => { if (hasLink()) openHash(); });
 
 /* ---------- start with an example ---------- */
 fillSamples(); updateHints();
+$('showCells').checked = store.get('matrix') === null ? !narrow() : store.get('matrix') === '1'; // on a phone the tree comes first
 $('cores').value = Math.min(8, CORES >= 4 ? CORES - 1 : Math.max(1, CORES));
 $('reps').value = 100;
 state.started = true;
 if (hasLink()) { $('welcome').hidden = true; openHash(); } else {
   $('sample').value = '0';
-  loadText(SAMPLES[0].text, SAMPLES[0].label, SAMPLES[0].citation);
+  loadText(SAMPLES[0].text, sampleName(SAMPLES[0]), SAMPLES[0].citation);
   state.example = true;
   $('welcome').hidden = store.get('welcomeDismissed') === '1';
   startRun();

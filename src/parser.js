@@ -585,10 +585,61 @@
   //   missing-parent-absent: ? although the parent says absent, where a gap carries more information
   // Characters with gaps and no explaining character are reported with parent null.
   // opts.minAgree (default 0.75): share of taxa that must fit "gap exactly where the parent has that state".
+  // The character and state that best explain the gaps of each character: { c, state, agree, explained } or null.
+  // Sets of taxa are bit masks, so that matrices with thousands of characters take a moment and not minutes.
+  const parentsOf = new WeakMap();
+  function gapParents(mx) {
+    if (parentsOf.has(mx)) return parentsOf.get(mx);
+    const n = mx.taxa.length, nc = mx.nchar, W = Math.ceil(n / 32), far = (p, c) => (p < c ? c - p : nc + p - c);
+    const count = (x) => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; };
+    const gap = new Int32Array(nc * W), scored = new Int32Array(nc * W), states = []; // per character: [[state, mask], ...]
+    for (let c = 0; c < nc; c++) {
+      const by = new Map();
+      for (let t = 0; t < n; t++) {
+        const x = mx.cells[t][c], w = t >> 5, b = 1 << (t & 31);
+        if (x === '-') gap[c * W + w] |= b;
+        else if (x !== '?') {
+          scored[c * W + w] |= b;
+          if (Array.isArray(x) && x.length === 1) { let m = by.get(x[0]); if (!m) { m = new Int32Array(W); by.set(x[0], m); } m[w] |= b; }
+        }
+      }
+      states.push([...by]);
+    }
+    const out = new Array(nc).fill(null), e0 = [], e1 = [], first = [];
+    for (let c = 0; c < nc; c++) {
+      let gaps = 0; for (let w = 0; w < W; w++) gaps += count(gap[c * W + w]);
+      if (gaps < 2) continue;
+      let best = null;
+      for (let p = 0; p < nc; p++) {
+        const st = states[p], k = st.length;
+        if (p === c || k < 2) continue; // a parent must also have a "present" state
+        let seen = 0, elsewhere = 0;
+        for (let i = 0; i < k; i++) {
+          const m = st[i][1]; let g = 0, q = 0, f = -1;
+          for (let w = 0; w < W; w++) {
+            const a = gap[c * W + w] & m[w], b = scored[c * W + w] & m[w];
+            if (a) g += count(a); if (b) q += count(b);
+            if (f < 0 && (a | b)) f = w * 32 + 31 - Math.clz32((a | b) & -(a | b));
+          }
+          e0[i] = g; e1[i] = q; first[i] = f; elsewhere += g; if (g + q) seen++;
+        }
+        if (seen < 2) continue;
+        for (let i = 0; i < k; i++) {
+          if (e0[i] < 2) continue;
+          const agree = e0[i] / (elsewhere + e1[i]); // gaps explained / (all gaps + scored cells under that state)
+          // ties: the character that explains more gaps, then one listed before (dependent characters usually follow
+          // their parent), then the nearer one; of two states of one character, the one that comes first in the matrix
+          if (!best || agree > best.agree || (agree === best.agree && (e0[i] > best.explained || (e0[i] === best.explained && (far(p, c) < far(best.c, c) || (p === best.c && first[i] < best.first)))))) best = { c: p, state: st[i][0], agree, explained: e0[i], first: first[i] };
+        }
+      }
+      if (best) { delete best.first; out[c] = best; }
+    }
+    parentsOf.set(mx, out);
+    return out;
+  }
   function lintInapplicable(mx, opts) {
-    const far = (p, c) => (p < c ? c - p : mx.nchar + p - c);
     const minAgree = (opts && opts.minAgree) || 0.75;
-    const n = mx.taxa.length, nc = mx.nchar;
+    const n = mx.taxa.length, nc = mx.nchar, parents = gapParents(mx);
     const single = (cell) => (Array.isArray(cell) && cell.length === 1 ? cell[0] : null);
     const out = [];
     const counts = { 'scored-parent-absent': 0, 'gap-parent-present': 0, 'gap-parent-unknown': 0, 'missing-parent-absent': 0 };
@@ -597,27 +648,7 @@
       let gaps = 0;
       for (let t = 0; t < n; t++) if (mx.cells[t][c] === '-') gaps++;
       if (!gaps) continue;
-      let best = null;
-      if (gaps >= 2) for (let p = 0; p < nc; p++) {
-        if (p === c) continue;
-        const tally = new Map(); // state of p -> [gap here, scored here]
-        let gapElsewhere = 0;
-        for (let t = 0; t < n; t++) {
-          const x = mx.cells[t][c];
-          if (x === '?') continue;
-          const s = single(mx.cells[t][p]);
-          if (s === null) continue;
-          let e = tally.get(s); if (!e) { e = [0, 0]; tally.set(s, e); }
-          if (x === '-') { e[0]++; gapElsewhere++; } else e[1]++;
-        }
-        if (tally.size < 2) continue; // a parent must also have a "present" state
-        for (const [s, e] of tally) {
-          if (e[0] < 2) continue;
-          const agree = e[0] / (gapElsewhere + e[1]); // gaps explained / (all gaps + scored cells under that state)
-          // ties: the character that explains more gaps, then one listed before (dependent characters usually follow their parent), then the nearer one
-          if (agree >= minAgree && (!best || agree > best.agree || (agree === best.agree && (e[0] > best.explained || (e[0] === best.explained && far(p, c) < far(best.c, c)))))) best = { c: p, state: s, agree, explained: e[0] };
-        }
-      }
+      const best = parents[c] && parents[c].agree >= minAgree ? parents[c] : null;
       const rec = { c, gaps, parent: best, issues: [] };
       if (best) {
         for (let t = 0; t < n; t++) {

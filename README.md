@@ -107,4 +107,4 @@ Inapplicable-character algorithm: Brazeau, M. D., Guillerme, T. & Smith, M. R. (
 
 ## License
 
-GPL-3.0-or-later.
+GPL-3.0-or-later. The two typefaces built into the pages, National Park and a cut-down Source Sans 3 (renamed OpenClade Text), are under the SIL Open Font License; see `src/fonts/LICENSE.txt`.
