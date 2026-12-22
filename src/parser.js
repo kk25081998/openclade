@@ -586,6 +586,7 @@
   // Characters with gaps and no explaining character are reported with parent null.
   // opts.minAgree (default 0.75): share of taxa that must fit "gap exactly where the parent has that state".
   function lintInapplicable(mx, opts) {
+    const far = (p, c) => (p < c ? c - p : mx.nchar + p - c);
     const minAgree = (opts && opts.minAgree) || 0.75;
     const n = mx.taxa.length, nc = mx.nchar;
     const single = (cell) => (Array.isArray(cell) && cell.length === 1 ? cell[0] : null);
@@ -613,8 +614,8 @@
         for (const [s, e] of tally) {
           if (e[0] < 2) continue;
           const agree = e[0] / (gapElsewhere + e[1]); // gaps explained / (all gaps + scored cells under that state)
-          // ties: the character that explains more gaps, then the nearer one (dependent characters usually follow their parent)
-          if (agree >= minAgree && (!best || agree > best.agree || (agree === best.agree && (e[0] > best.explained || (e[0] === best.explained && Math.abs(p - c) < Math.abs(best.c - c)))))) best = { c: p, state: s, agree, explained: e[0] };
+          // ties: the character that explains more gaps, then one listed before (dependent characters usually follow their parent), then the nearer one
+          if (agree >= minAgree && (!best || agree > best.agree || (agree === best.agree && (e[0] > best.explained || (e[0] === best.explained && far(p, c) < far(best.c, c)))))) best = { c: p, state: s, agree, explained: e[0] };
         }
       }
       const rec = { c, gaps, parent: best, issues: [] };

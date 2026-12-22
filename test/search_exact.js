@@ -5,6 +5,7 @@
 //   - every distinct collapsed tree, one tree each (collapsing on);
 //   - a group that must be a clade, and a group that must not;
 //   - Bremer support of every clade of the strict consensus.
+// The same for hierarchical characters (Hopkins & St John 2021), with two scaling factors.
 const fs = require('fs'), path = require('path');
 const P = require('../src/parser.js'), E = require('../src/engine.js'), K = require('../src/kernel.js');
 globalThis.OCEngine = E; globalThis.OCKernel = K;
@@ -43,15 +44,17 @@ const same = (A, B) => A.size === B.size && [...A].every((x) => B.has(x));
   for (const f of fs.readdirSync(D).filter((x) => x.endsWith('.nex')).sort()) {
     if (process.argv[2] && !f.startsWith(process.argv[2])) continue;
     const mx = P.parseMatrix(fs.readFileSync(path.join(D, f), 'utf8'));
-    for (const [gapMode, k, mixed] of [['inapplicable', null, false], ['missing', null, true], ['inapplicable', 3, true], ['extra', 10, false]]) {
+    const H = P.findHierarchy(mx).blocks; // which character controls which, from the whole matrix
+    for (const [gapMode, k, mixed, alpha] of [['inapplicable', null, false], ['missing', null, true], ['inapplicable', 3, true], ['extra', 10, false], ['hierarchical', null, false, 1], ['hierarchical', null, true, 0.4]]) {
+      if (alpha && !H.length) continue;
       const idx = rng.shuffle([...mx.taxa.keys()]).slice(0, N).sort((a, b) => a - b);
       const sub = { taxa: idx.map((i) => mx.taxa[i]), cells: idx.map((i) => mx.cells[i]), nchar: mx.nchar, symbols: mx.symbols };
       if (mixed) { sub.ordered = Array.from({ length: mx.nchar }, () => rng.next() < 0.4); sub.weights = Array.from({ length: mx.nchar }, () => [1, 1, 2, 0.5][rng.int(4)]); }
-      const charOpts = { concavity: k }, data = E.encode(sub, gapMode, charOpts), sc = new E.Scorer(data), tol = data.tieTol, tag = `${f} ${gapMode} k=${k}`;
+      const charOpts = alpha ? { hierarchy: H, alpha } : { concavity: k }, data = E.encode(sub, gapMode, charOpts), sc = new E.Scorer(data), tol = data.tieTol, tag = `${f} ${gapMode} ${alpha ? 'alpha=' + alpha : 'k=' + k}`;
       const all = []; allTrees(N, (t) => all.push([sc.length(t), new Set(E.clades(t)), E.toNested(t)]));
       const pick = (test) => { let b = Infinity; for (const x of all) if (x[0] < b && test(x[1])) b = x[0]; return { best: b, trees: all.filter((x) => x[0] <= b + tol && test(x[1])) }; };
       const treeOf = (nt) => E.rootOn(E.fromNested(N, nt), 0), id = (nt) => E.treeKey(treeOf(nt));
-      const base = { mx: sub, gapMode, charOpts, opts: { hits: 10, quiet: 10, minReps: 30, maxReps: 1000, ratchetIter: 5, maxTrees: 20000, seed: 1, timeLimit: 600000 } };
+      const base = { mx: sub, gapMode, charOpts, opts: { hits: 10, mix: 100, minReps: 30, maxReps: 1000, ratchetIter: 5, maxTrees: 20000, seed: 1, timeLimit: 600000 } };
       const truth = pick(() => true); cases++;
       const r = await run(base);
       if (r.error) { check(tag + ' ' + r.error, false); continue; }
