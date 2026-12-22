@@ -8,7 +8,7 @@
 
 Parsimony analysis of morphological character matrices in the web browser. Load a NEXUS or TNT file (MorphoBank exports work as they are), run a tree search, and get most parsimonious trees, consensus trees, bootstrap, jackknife and Bremer support, per-character statistics, character-state mapping, synapomorphy lists, and a methods paragraph, all in one page. Nothing is uploaded: the analysis runs locally in a Web Worker, so unpublished data stay on the user's computer.
 
-**Status: v0.2.1, released 16 November 2026.** The scoring and search are validated (see below). This branch holds 0.3.0, not yet released.
+**Status: v0.3.0, released 22 December 2026.** The scoring and search are validated (see below). This branch holds 0.4.0, not yet released.
 
 ## Why
 
@@ -46,12 +46,12 @@ At a release, `npm run build && npm run snapshot` copies the single-file build t
 
 ## Validation
 
-Run with `npm test`, `npm run test:data` (needs `DATASETS` pointing at the 31 published matrices in the TreeSearch package, `inst/datasets`), and `npm run test:ui`. GitHub Actions runs all of these on every push except the two slowest data tests (`test/indirect_check.js` and `test/exhaustive.js`), which are run before a release.
+Run with `npm test`, `npm run test:data` (needs `DATASETS` pointing at the 31 published matrices in the TreeSearch package, `inst/datasets`), and `npm run test:ui`. GitHub Actions runs all of these on every push except the three slowest data tests (`test/indirect_check.js`, `test/exhaustive.js` and `test/collect_slack.js`), which are run before a release.
 
 | Test | What it checks | Result |
 |---|---|---|
 | Search kernel | WebAssembly kernel vs the JavaScript engine on all 31 matrices: scores, search stages, neighbourhoods | 6,696 scores and 2,232 stages identical |
-| The app's search vs all possible trees | 8-taxon subsets of all 31 matrices, all 10,395 trees enumerated; every option of the app | 1,789/1,789 |
+| The app's search vs all possible trees | 8-taxon subsets of all 31 matrices, all 10,395 trees enumerated; every option of the app | 2,692/2,692 |
 | Hierarchical characters | Scores of 6,000 small trees against all assignments of the structure to the ancestors; the kernel against the JavaScript engine on all 31 matrices; the worked example of Hopkins & St John (2021) | 19,504/19,504 and 3,339/3,339 |
 | Hand-worked inapplicable cases | 41 single-character cases with expected lengths from the MorphyLib test suite, on two rootings | 41/41 correct |
 | Agreement with TreeSearch | Best + 25 random trees per matrix, all 31 matrices, re-scored with TreeSearch: equal weights, implied weights (k = 10), ordered characters | 806/806 identical in each |
@@ -60,8 +60,9 @@ Run with `npm test`, `npm run test:data` (needs `DATASETS` pointing at the 31 pu
 | Exhaustive search check | 9-taxon subsets of all 31 matrices, both gap modes: all 135,135 trees enumerated | optimum found 124/124; all MPTs recovered 124/124 |
 | Constraints and Bremer support | 8-taxon subsets, all 10,395 trees enumerated, equal and implied weights | 257/257, including 76 Bremer values |
 | Synapomorphy lists and collapsing | All most parsimonious reconstructions enumerated on 400 small trees | 14,800/14,800 |
-| Same result on any number of cores | 1, 2 and 3 worker threads: trees, bootstrap and Bremer values | 143/143 |
-| Two-seed benchmark | Standard search on all 31 matrices (20–88 taxa) from two seeds | same best length and same strict consensus on 31/31; 25 within 30 s on two cores |
+| Same result on any number of cores | 1, 2 and 3 worker threads: trees, bootstrap and Bremer values | 166/166 |
+| Three-seed benchmark | Standard search on all 31 matrices (20–88 taxa) from three seeds | same best length and same strict consensus on 31/31; 21 within 30 s on two cores |
+| Large matrices | Simulated matrices of more than 100 taxa: scores, both builds, 1 and 2 workers, constraints | 46/46 |
 | Comparison with TNT 1.6 | The same 31 matrices, gaps as missing data | same best length and same strict consensus on 31/31 |
 | TBR move generator | Engine neighbourhood vs brute-force TBR on 42 random trees | 42/42 identical |
 | Published result | Vinther et al. (2008) machaeridian matrix | length 79, matching the TreeSearch documentation |
@@ -73,19 +74,19 @@ The comparison with TNT (`validation/tnt`) is run by hand, because TNT cannot be
 
 ## Known limitations
 
-- Speed: on two cores, published matrices of up to 88 taxa took from under a second to about two minutes. Beyond about 150 taxa with many inapplicable characters a search can need hours (one replicate took 3 s on a simulated matrix of 150 taxa and 300 characters, and 3 minutes on one of 300 taxa and 500 characters). TNT is built for such data sets.
+- Speed: on two cores, published matrices of up to 88 taxa took from under a second to about three minutes. A simulated matrix of 300 taxa and 500 characters, half of them with gaps, took about 3 minutes. Real matrices of that size are harder and may reach the time limit, which can be raised.
 - Hierarchical characters need equal weights, and the suggested list of controlling characters has to be checked by eye.
 - No step matrices, irreversible or Dollo characters, or continuous characters.
 - Needs WebAssembly, which all current browsers have. Version 0.2.1 (`/v/0.2.1/`) runs without it.
 - Bootstrap replicates use one random-addition + TBR search each (a "quick" resampling strategy). Bremer values come from heuristic searches and are upper bounds.
 - ACCTRAN and DELTRAN are offered for characters scored with ordinary parsimony only.
-- No heuristic search can guarantee that it found every shortest tree. Two seeds gave the same strict consensus on all 31 benchmark matrices, but on 11 of them slightly different numbers of trees. Treat the strict consensus with caution when the page says that the time or tree limit was reached, or that new trees were still turning up.
+- No heuristic search can guarantee that it found every shortest tree. Three seeds gave the same strict consensus on all 31 benchmark matrices, but on 7 of them slightly different numbers of trees. Treat the strict consensus with caution when the page says that the time or tree limit was reached, or that new trees were still turning up.
 
 ## How to cite
 
 Please cite OpenClade, and cite Brazeau, Guillerme & Smith (2019) for the inapplicable-character algorithm:
 
-> Khosa, K. (2026). *OpenClade: parsimony analysis of morphological character matrices in the browser* (v0.2.1). Zenodo. https://doi.org/10.5281/zenodo.23634128
+> Khosa, K. (2026). *OpenClade: parsimony analysis of morphological character matrices in the browser* (v0.3.0). Zenodo. https://doi.org/10.5281/zenodo.23634128
 
 > Brazeau, M. D., Guillerme, T. & Smith, M. R. (2019). An algorithm for morphological phylogenetic analysis with inapplicable data. *Systematic Biology* 68: 619–631. https://doi.org/10.1093/sysbio/syy083
 

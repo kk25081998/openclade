@@ -185,7 +185,7 @@ table.plain tbody tr { cursor: default; }
 table.plain tbody tr:hover { background: none; }
 .pill { font-size: .74rem; padding: 1px 7px; border-radius: 999px; background: var(--sunk); color: var(--muted); }
 .pill.na { background: var(--warn-soft); color: var(--warn); }
-.export { display: flex; flex-direction: column; gap: 6px; }
+.export, .share { display: flex; flex-direction: column; gap: 6px; }
 .export textarea { min-height: 110px; }
 .export .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .export .head .btns { display: flex; gap: 6px; }
@@ -1789,7 +1789,7 @@ function buildExports() {
   blocks.push(['MrBayes file for a Bayesian analysis of the same matrix (Mk model)', mrBayes(run), base + '-mrbayes.nex']);
   blocks.push(['TNT script to repeat the search in TNT', tntScript(run), base + '.tnt']);
   blocks.push(['Tree figure as shown in the Tree tab (SVG, for Inkscape or Illustrator)', run.lastSVG || '', base + '-tree.svg']);
-  $('exports').innerHTML = `<div class="export" id="share"><div class="fhead"><span class="lbl">Links that open this matrix with these settings</span><a class="ask" href="${DOCS}#links" target="_blank" rel="noopener" aria-label="Links, in the user guide (opens in a new tab)" title="Links that open a matrix (user guide)">?</a></div>
+  $('exports').innerHTML = `<div class="share" id="share"><div class="fhead"><span class="lbl">Links that open this matrix with these settings</span><a class="ask" href="${DOCS}#links" target="_blank" rel="noopener" aria-label="Links, in the user guide (opens in a new tab)" title="Links that open a matrix (user guide)">?</a></div>
     <div class="row" style="align-items:center;gap:8px">${state.address ? '<button class="small" id="linkAddress">Copy link to the file</button>' : ''}<button class="small" id="linkData">Copy link with the matrix in it</button></div>
     <p class="hint" id="linkNote">${state.address ? 'The first link opens the file from where it is now. The second holds' : 'The link holds'} the matrix itself, compressed, after a # sign. That part of an address is never sent to a server, but anyone who has the link has your matrix.</p></div>` + '<p class="hint">The figure can also be saved as PNG or PDF with the buttons above the tree in the Tree tab.</p>' + blocks.map(([h, txt, file], i) => exportBlock('exp' + i, h, txt, file)).join('');
   run.exportSVGIndex = blocks.length - 1;

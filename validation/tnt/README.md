@@ -4,7 +4,7 @@ The TreeSearch cross-check (`../treesearch`) shows that OpenClade *scores* trees
 
 TNT cannot be part of the automatic tests, because its licence does not allow it to be redistributed. You run this yourself with your own copy of TNT (free from <https://www.lillo.org.ar/phylogeny/tnt/>).
 
-**Status: run on 21 and 22 December 2026 with TNT 1.6 (64-bit Linux, October 2026 build) and OpenClade 0.3.0 (before release): same best length and same strict consensus on all 31 matrices.** Results are in `openclade_vs_tnt.csv` and summarised in `../../VALIDATION.md`. TNT's tree files are not committed (`out/` is ignored); rerun the scripts to regenerate them.
+**Status: run on 21 and 22 December 2026 with TNT 1.6 (64-bit Linux, October 2026 build) and OpenClade 0.3.0: same best length and same strict consensus on all 31 matrices.** Results are in `openclade_vs_tnt.csv` and summarised in `../../VALIDATION.md`. TNT's tree files are not committed (`out/` is ignored); rerun the scripts to regenerate them.
 
 TNT was made available with the sponsorship of the Willi Hennig Society. Goloboff, P. A. & Morales, M. E. (2023). TNT version 1.6, with a graphical interface for MacOS and Linux, including new routines in parallel. *Cladistics*. https://doi.org/10.1111/cla.12524
 
