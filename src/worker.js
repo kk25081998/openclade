@@ -3,7 +3,7 @@
  * Messages in:  {cmd:'init', mx, gapMode, charOpts, constraint, slack}, then
  *   {cmd:'rep', index, seed, ratchetIter, collapse, timeLeft}       one independent search replicate
  *   {cmd:'fuse', trees, timeLeft}                                   exchange clades between trees
- *   {cmd:'mix', id, from, to, best, pool?, seed, collapse, timeLeft}  search from mixtures of replicate trees
+ *   {cmd:'mix', id, from, to, best, found, pool?, seed, collapse, timeLeft}  search from altered replicate trees
  *   {cmd:'certify', tree, timeLeft}                                every TBR move of the best tree, none skipped
  *   {cmd:'expand', ids, epoch, trees, best, collapse, timeLeft}     equally good trees one TBR move away
  *   {cmd:'resample', indices, method, seed, timeLeft}
@@ -49,21 +49,22 @@
         post({ type: 'fused', score: x.score(), key: ker.key(msg.collapse), tree: ker.code(), timedOut: cut });
       } else if (msg.cmd === 'mix') {
         if (msg.pool) st.mix = { id: msg.id, pool: msg.pool }; // sent once per mixing stage
-        const target = msg.best + data.tieTol, all = st.mix.pool.map((r) => r.tree), results = []; let cut = false;
-        const misses = st.mix.pool.filter((r) => r.score > target).map((r) => r.tree);
+        const target = msg.best + data.tieTol, pool = st.mix.pool, results = []; let cut = false;
+        const all = pool.map((r) => r.tree), misses = pool.filter((r) => r.score > target).map((r) => r.tree);
+        const known = pool.filter((r) => r.score <= target).map((r) => r.tree).concat(msg.found); // best trees of different islands
+        const few = n > 100 ? 1 : 4, many = n > 100 ? 3 : 15; // above 100 taxa each round is itself many regional searches
         for (let i = msg.from; i < msg.to && !cut; i++) {
-          // Three kinds of round, in turn: start from a near miss and mix in any trees; use near misses
-          // only, with a longer search; start from any tree and always rearrange it. Without enough
-          // near misses, all rounds are of the third kind.
-          const kind = misses.length < 10 ? 2 : i % 3, donors = kind === 1 ? misses : all, starts = kind === 2 ? all : misses;
-          const at = st.mix.id * 1000003 + i, rng = new E.RNG(E.mixSeed(msg.seed, at, 6));
-          x.seed(msg.seed, at, 6); x.fuseClear();
-          for (let j = 0; j < 8; j++) { ker.load(K.decode(n, donors[rng.int(donors.length)])); x.fuseAdd(); }
-          ker.load(K.decode(n, starts[rng.int(starts.length)]));
-          x.fuse();
-          const few = n > 100 ? 1 : 4, many = n > 100 ? 3 : 10; // above 100 taxa each round is itself many regional searches
-          let s = kind === 2 ? x.improve(few, -1) : x.improve(kind === 1 ? many : few, target);
-          if (kind === 2 && s > target) s = x.improve(few, target);
+          const at = st.mix.id * 1000003 + i, rng = new E.RNG(E.mixSeed(msg.seed, at, 6)), pick = (l) => ker.load(K.decode(n, l[rng.int(l.length)]));
+          x.seed(msg.seed, at, 6);
+          // Every other round takes a random share of the taxa off a best tree and puts them back one by one.
+          // The others exchange clades between trees of different replicates, starting from one that just missed
+          // the best score and taking in any trees or other near misses. Then a short search from the result.
+          let s;
+          if (i % 2 || misses.length < 10) { pick(known); x.reinsert(0.1 + 0.7 * rng.next()); s = x.improve(many, target); } else {
+            const near = i % 4 === 2; x.fuseClear();
+            for (let j = 0; j < 8; j++) { pick(near ? misses : all); x.fuseAdd(); }
+            pick(misses); x.fuse(); s = x.improve(near ? many : few, target);
+          }
           if (s < msg.best - data.tieTol) s = x.climb(1);
           cut = !!x.aborted();
           if (!cut) results.push({ score: s, key: ker.key(msg.collapse), tree: ker.code() });

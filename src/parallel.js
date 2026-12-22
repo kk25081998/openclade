@@ -8,12 +8,13 @@
  *      through equally good trees is collected ("expanded"), again merged in a fixed order.
  *   3. Each replicate that reaches the best score is checked against that collection.
  *      If its tree is new, it opens another island of trees, which is collected too.
- *   4. Mixing rounds: each takes a few random replicate trees, near misses included, exchanges
- *      clades between them and searches briefly from the result. This finds islands that
- *      independent replicates reach only rarely. It goes on until the latest rounds (at least
- *      `mix`, and at least half of all of them) brought no tree that was not known.
- *   5. If the best score has been found by fewer than `hits` independent replicates, more
- *      replicates run until it has, and then the mixing is repeated with all of them.
+ *   4. Mixing rounds look for islands that independent replicates reach only rarely. In turn: a
+ *      random share of the taxa is taken off a best tree and put back one by one; or clades are
+ *      exchanged between trees of different replicates, near misses included. Each is followed by
+ *      a short search. This goes on until the latest rounds (at least `mix`, and at least half of
+ *      all of them) brought no tree that was not known.
+ *   5. If the best score has been found by fewer than `hits` independent replicates, the first
+ *      mixing is short, more replicates run until it has, and the mixing is repeated with all of them.
  *   6. Last, every TBR rearrangement of the best tree is tried once with its exact score (the
  *      searches skip those that are very unlikely to be better).
  * Workers compute ahead, but nothing is used out of order, so the result is the same on one core
@@ -24,7 +25,7 @@
 (function (root) {
   'use strict';
   function options(o) {
-    o = Object.assign({ ratchetIter: 20, maxTrees: 25000, seed: 1, timeLimit: 60000, collapse: false, mix: 300 }, o || {});
+    o = Object.assign({ ratchetIter: 20, maxTrees: 25000, seed: 1, timeLimit: 60000, collapse: false, mix: 1000 }, o || {});
     if (!o.hits || o.hits <= 0) { o.hits = 0; o.maxReps = o.maxReps || o.replicates || 5; o.minReps = o.maxReps; }
     else if (!o.maxReps) o.maxReps = Math.max(o.hits * 20, 100);
     o.minReps = Math.max(1, Math.min(o.minReps || 1, o.maxReps));
@@ -32,6 +33,7 @@
   }
   // The mixing ends after this many rounds, if round number `last` was the last to bring a new tree.
   const mixEnd = (last, mix) => Math.max(last + mix, 2 * last);
+  const MIX_BLOCK = 64;
   const MIX_CAP = 20; // give up after this many times `mix` rounds; the result then says that new trees still turned up
 
   function runParallel(cfg) {
@@ -77,12 +79,14 @@
     const enough = () => judged >= opts.maxReps || (opts.hits > 0 && judged >= opts.minReps && hits >= opts.hits);
     // is it time to mix? At once after the first minReps replicates, and again when the replicates suffice
     const mixDue = () => opts.mix > 0 && (mixedAt < 0 || (enough() && mixedAt !== judged));
-    const mixRounds = () => Math.min(mixEnd(mix.last, opts.mix), MIX_CAP * opts.mix);
+    // While more replicates are still to come, a short stage is enough: it is there to find a better score
+    const mixNeed = () => (enough() ? opts.mix : Math.ceil(opts.mix / 10));
+    const mixRounds = () => Math.min(mixEnd(mix.last, mixNeed()), MIX_CAP * mixNeed());
     function openMix() {
       const count = Math.max(opts.minReps, judged);
       if (mix && mix.epoch === epoch && mix.count === count) return;
       const pool = recs.slice(0, count).map((r) => ({ score: r.score, tree: r.tree })).concat(extras);
-      mix = { id: epoch * 2 + (count > opts.minReps ? 1 : 0), epoch, count, pool, best, buf: [], next: 0, judged: 0, last: 0 };
+      mix = { id: epoch * 2 + (count > opts.minReps ? 1 : 0), epoch, count, pool, best, buf: [], next: 0, judged: 0, last: 0, found: [] };
     }
 
     // Advances the search as far as the results allow. Everything that decides the result is here.
@@ -106,12 +110,12 @@
           else if (r.score <= best + tol) { hits++; if (r.score < best) best = r.score; if (add(r.key, r.tree)) islands++; }
         } else if (mixDue()) { // the next mixing round
           openMix();
-          if (mix.judged >= mixRounds()) { mixCapped = mix.judged < mixEnd(mix.last, opts.mix); mixedAt = judged; continue; }
+          if (mix.judged >= mixRounds()) { mixCapped = mix.judged < mixEnd(mix.last, mixNeed()); mixedAt = judged; continue; }
           const r = mix.buf[mix.judged];
           if (!r) return;
           mix.buf[mix.judged++] = null; rounds++; met.push(r);
           if (r.score < best - tol) { newBest(r.score, r.key, r.tree); extras.push(r); }
-          else if (r.score <= best + tol && add(r.key, r.tree)) { islands++; mix.last = mix.judged; }
+          else if (r.score <= best + tol && add(r.key, r.tree)) { islands++; mix.last = mix.judged; mix.found.push({ at: mix.judged - 1, tree: r.tree }); }
         } else if (certified !== epoch) return; // the pump starts it
         else { finish(false); return; }
       }
@@ -167,10 +171,13 @@
       }
       if (fuseState === 2 && (judged < opts.minReps || mixDue())) {
         openMix();
-        const M = mix, end = mixRounds();
+        // Rounds come in blocks. A block starts from the trees known when the block before the last had been
+        // judged, so what a round does cannot depend on how fast the others were.
+        const M = mix, end = mixRounds(), block = Math.floor(M.next / MIX_BLOCK), since = (block - 1) * MIX_BLOCK;
+        if (M.next < end && M.judged < since) { idle.push(w); return; }
         if (M.next < end) {
-          const from = M.next, to = M.next = Math.min(end, from + mixBatch), started = Date.now();
-          const msg = { cmd: 'mix', id: M.id, from, to, best: M.best };
+          const from = M.next, to = M.next = Math.min(end, from + mixBatch, (block + 1) * MIX_BLOCK), started = Date.now();
+          const msg = { cmd: 'mix', id: M.id, from, to, best: M.best, found: M.found.filter((r) => r.at < since).map((r) => r.tree) };
           if (w.mixId !== M.id) { w.mixId = M.id; msg.pool = M.pool; }
           send(msg, (m) => {
             mixBatch = Math.max(1, Math.min(64, Math.round((to - from) * 200 / Math.max(1, Date.now() - started))));

@@ -648,16 +648,11 @@ static double driftT(double cur, int moves) {
 EXPORT(drift) double drift(int moves) { double cur = scoreTree(T); changed(); return driftT(cur, moves); }
 
 /* ---- random addition sequence ---- */
-static int *ordA; static double *edgeC; static int breakNeg(void);
-EXPORT(wagner) int wagner(void) {
-  for (int i = 0; i < n - 1; i++) ordA[i] = i + 1;
-  shuffle(ordA, n - 1);
-  memset(T, 255, sizeof(int) * (size_t)treeInts); memset(present, 0, (size_t)n);
-  int nx = n, r = nx++, u = nx++;
-  ROOT(T) = r; L(T, r) = 0; R(T, r) = u; P(T, 0) = r; P(T, u) = r; L(T, u) = ordA[0]; R(T, u) = ordA[1]; P(T, ordA[0]) = u; P(T, ordA[1]) = u;
-  present[0] = present[ordA[0]] = present[ordA[1]] = 1;
-  for (int i = 2; i < n - 1; i++) {
-    int tip = ordA[i], c = order(T, r, preB);
+static int *ordA; static double *edgeC; static int breakNeg(void); static Tree repT; static int *idStk, idN;
+/* joins a tip to the best branch of T through the free node w; 0 if the constraints allow none */
+static int place(int tip, int w) {
+  {
+    int r = ROOT(T), c = order(T, r, preB);
     for (int k = c - 1; k >= 0; k--) { int v = preB[k]; if (v >= n) fitQ(ROW(D, v), ROW(D, L(T, v)), ROW(D, R(T, v))); }
     if (iw) { /* homoplasy so far decides what another step costs */
       memset(gCnt, 0, sizeof(int) * (size_t)ng);
@@ -679,19 +674,46 @@ EXPORT(wagner) int wagner(void) {
       }
       eM[ne] = e; edgeC[ne++] = s;
     }
-    int w = nx++; present[tip] = 1;
+    present[tip] = 1;
     for (;;) {
       int be = -1, tie = 0; double best = 0;
       for (int k = 0; k < ne; k++) { if (edgeC[k] < 0) continue; if (be < 0 || edgeC[k] < best) { best = edgeC[k]; be = k; tie = 1; } else if (edgeC[k] == best && ri(++tie) == 0) be = k; }
-      if (be < 0) return -1; /* the constraints cannot all be satisfied together */
+      if (be < 0) return 0; /* the constraints cannot all be satisfied together */
       copyTree(saveT, T); regraft(T, w, tip, eM[be]);
       if (!nPos || allowed(T, 1)) break;
       copyTree(T, saveT); edgeC[be] = -1;
     }
   }
+  return 1;
+}
+EXPORT(wagner) int wagner(void) {
+  for (int i = 0; i < n - 1; i++) ordA[i] = i + 1;
+  shuffle(ordA, n - 1);
+  memset(T, 255, sizeof(int) * (size_t)treeInts); memset(present, 0, (size_t)n);
+  int nx = n, r = nx++, u = nx++;
+  ROOT(T) = r; L(T, r) = 0; R(T, r) = u; P(T, 0) = r; P(T, u) = r; L(T, u) = ordA[0]; R(T, u) = ordA[1]; P(T, ordA[0]) = u; P(T, ordA[1]) = u;
+  present[0] = present[ordA[0]] = present[ordA[1]] = 1;
+  for (int i = 2; i < n - 1; i++) if (!place(ordA[i], nx++)) return -1;
   changed();
   if (nNeg && !breakNeg()) return -2;
   return 0;
+}
+/* takes a random share of the tips off the tree and puts them back one by one, each in its best place */
+EXPORT(reinsert) int reinsert(double share) {
+  int k = 0, z = 0; memset(present, 1, (size_t)n);
+  for (int i = 1; i < n; i++) if (rf01() < share && P(T, i) != ROOT(T)) ordA[k++] = i;
+  if (k > n - 5) k = n - 5;
+  shuffle(ordA, k); copyTree(repT, T);
+  for (int i = 0; i < k; i++) {
+    int x = ordA[i], p = P(T, x), g = P(T, p), sib = L(T, p) == x ? R(T, p) : L(T, p);
+    if (g < 0) { present[x] = 1; ordA[i--] = ordA[--k]; continue; } /* now joined at the root: stays */
+    if (L(T, g) == p) L(T, g) = sib; else R(T, g) = sib;
+    P(T, sib) = g; idStk[z++] = p; present[x] = 0;
+  }
+  for (int i = 0; i < k; i++) if (!place(ordA[i], idStk[--z])) { copyTree(T, repT); break; }
+  changed();
+  if (nPos + nNeg && !allowed(T, 0)) { copyTree(T, repT); changed(); }
+  return k;
 }
 /* move single tips until none of the forbidden groups is a clade */
 static int breakNeg(void) {
@@ -832,7 +854,6 @@ static void shapes(const int *t, u64 *h, int *z, u64 *sh) {
   int c = order(t, ROOT(t), preC);
   for (int i = c - 1; i >= 0; i--) { int v = preC[i]; if (v < n) { h[v] = zob[v]; z[v] = 1; sh[v] = 0; } else { int l = L(t, v), r = R(t, v); h[v] = h[l] ^ h[r]; z[v] = z[l] + z[r]; sh[v] = sh[l] + sh[r] + mix64(h[v]); } }
 }
-static int *idStk, idN;
 static int graft(const int *d, int v, Tree t) { /* copy clade v of tree d, using freed node numbers */
   if (v < n) return v;
   int a = graft(d, L(d, v), t), b = graft(d, R(d, v), t), id = idStk[--idN];
@@ -868,7 +889,7 @@ EXPORT(fuse) double fuseRun(void) {
 /* ---- one independent replicate ---- */
 static Tree repT;
 /* Ratchet and drift, in turn, from the current tree. Stops early once a tree of cost `target` or less is found. */
-/* Above 100 taxa each round works on many random regions in turn instead of the whole tree, like the
+/* Above 60 taxa each round works on several random regions in turn instead of the whole tree, like the
  * sectorial searches of Goloboff (1999), but with exact scores of the whole tree. A round of the
  * whole tree costs about n^2 to n^3, a region of fixed size nearly the same whatever the tree. */
 static int regSize = 0, regRounds = 0; /* 0 = whole tree */
@@ -1009,6 +1030,6 @@ EXPORT(init) void init(const int *hdr, const int *cols, const int *tips, const d
   for (int t = 0; t < n; t++) zob[t] = mix64(0x9E3779B97F4A7C15ULL * (u64)(t + 1));
   chMult = NEWD(nChar + 1); multNow = NEWD(nc + 1);
   outRec = 3 + 2 * (n - 1);
-  if (n > 100) { regSize = 100; regRounds = n / 8; } else regSize = 0;
+  if (n > 100) { regSize = 100; regRounds = n / 8; } else if (n > 60) { regSize = 60; regRounds = 5; } else regSize = 0;
   setWeights(0);
 }
