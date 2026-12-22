@@ -84,6 +84,9 @@ select, input[type=number], input[type=text], input[type=url], textarea { font: 
 textarea { font-family: var(--font-mono); font-size: .8rem; line-height: 1.5; min-height: 110px; resize: vertical; }
 textarea.short { min-height: 68px; }
 #hierarchy { min-height: 112px; }
+.pairs { max-height: 270px; overflow: auto; border: 1px solid var(--na); border-radius: var(--r); padding: 8px 10px; font-size: .92rem; }
+.pairs ul { margin: 2px 0 9px; padding-left: 18px; }
+.pairs > div:last-child ul { margin-bottom: 0; }
 button, .btn { font-family: var(--font-display); font-weight: 600; font-size: .98rem; line-height: 1.3; border-radius: var(--r); border: 1px solid var(--ink); background: var(--bg); color: var(--ink); padding: 7px 14px; cursor: pointer; display: inline-block; text-align: center; }
 button:hover, .btn:hover { background: var(--press); }
 button.primary { background: var(--key); color: var(--key-ink); border-color: var(--key); font-size: 1.08rem; padding: 10px 16px; }
@@ -365,6 +368,7 @@ footer > div { max-width: 110ch; }
             <label for="hierarchy">Which characters depend on which</label>
             <textarea id="hierarchy" class="short" spellcheck="false" placeholder="12=0: 13-16" aria-describedby="hierHint"></textarea>
             <p class="hint" id="hierHint"></p>
+            <div class="pairs" id="hierPairs" tabindex="0" role="region" aria-label="The list in words" hidden></div>
             <div class="inline"><label for="alpha">Scaling factor α</label><input type="number" id="alpha" min="0" max="1" step="0.1" value="1" aria-describedby="alphaHint"></div>
             <p class="hint" id="alphaHint">How much the dependent characters count: 0 ignores them, 1 lets those of one structure count for up to one step per branch.</p>
             <button type="button" class="textbtn" id="hierAuto">Work out the list again</button>
@@ -873,12 +877,28 @@ function readHierarchy() {
   for (let c = 0; c < nc; c++) if (!owner.has(c) && mx.cells.some((r) => r[c] === '-')) loose.push(c);
   return { blocks, errors, nDeps: owner.size, loose };
 }
+// The list in words, so that each pair can be checked: a gap pattern can also fit an unrelated character.
+// A pair is marked if the controlling character is "absent" for less than half of the dependent character's gaps.
+function showPairs(h) {
+  const mx = state.mx, box = $('hierPairs'), name = (c) => `${c + 1}${mx.charLabels[c] ? '. ' + esc(mx.charLabels[c]) : ''}`;
+  box.hidden = h.errors.length > 0 || !h.blocks.length;
+  if (box.hidden) { box.innerHTML = ''; return; }
+  box.innerHTML = h.blocks.map((b) => {
+    const st = (mx.stateLabels[b.c] || [])[mx.symbols.indexOf(b.absent)];
+    return `<div>Where <b>${name(b.c)}</b> is ${esc(b.absent)}${st ? ` (${esc(st.trim())})` : ''}, these do not apply:<ul>${b.deps.map((d) => {
+      let gaps = 0, fit = 0;
+      for (const r of mx.cells) if (r[d] === '-') { gaps++; if (Array.isArray(r[b.c]) && r[b.c].length === 1 && r[b.c][0] === b.absent) fit++; }
+      return `<li>${name(d)}${2 * fit < gaps ? ` <span class="bad">Doubtful: this explains only ${fit} of its ${gaps} gaps.</span>` : ''}</li>`;
+    }).join('')}</ul></div>`;
+  }).join('');
+}
 function updateHierarchy() {
   if (!state.mx || $('hierBox').hidden) return;
   const h = readHierarchy(), hint = $('hierHint');
+  showPairs(h);
   hint.classList.toggle('bad', h.errors.length > 0);
   hint.textContent = h.errors.length ? h.errors[0]
-    : (h.blocks.length ? `${plural(h.blocks.length, 'character')} control${h.blocks.length === 1 ? 's' : ''} ${h.nDeps} other${h.nDeps === 1 ? '' : 's'}${$('hierarchy').value === state.hierFound ? ', worked out from where the gaps are. Check them.' : '.'}` : 'No character controls another, so this is the same as Missing.') +
+    : (h.blocks.length ? `${plural(h.blocks.length, 'character')} control${h.blocks.length === 1 ? 's' : ''} ${h.nDeps} other${h.nDeps === 1 ? '' : 's'}${$('hierarchy').value === state.hierFound ? ', guessed from where the gaps are. Some may be wrong, so check each one.' : '.'}` : 'No character controls another, so this is the same as Missing.') +
       (h.loose.length ? ` ${plural(h.loose.length, 'character')} with gaps depend${h.loose.length === 1 ? 's' : ''} on no other here (${rangesOf(flagsOf(h.loose.slice(0, 12), state.mx.nchar))}${h.loose.length > 12 ? ', …' : ''}): ${h.loose.length === 1 ? 'its' : 'their'} gaps are read as unknown.` : '') + ' 12=0: 13-16 means that characters 13 to 16 do not apply where character 12 has state 0.';
 }
 $('hierarchy').addEventListener('input', updateHierarchy);

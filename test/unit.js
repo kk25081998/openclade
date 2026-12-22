@@ -205,5 +205,24 @@ check('colour inapplicable at root region', E.setToStates(rec2[tt.root], d2).joi
   check("TNT: ccode after such a matrix is applied", JSON.stringify([old.ordered, old.weights, old.excluded]) === '[[false,true,false,false],[2,1,1,1],[false,false,false,true]]', [old.ordered, old.weights, old.excluded]);
 }
 
+{ // Character and state names as real files write them
+  const file = (labels, states, n = 3) => P.parseMatrix(`#NEXUS\nBEGIN CHARACTERS;\n DIMENSIONS NTAX=3 NCHAR=${n};\n FORMAT SYMBOLS="0 1 2";\n${labels}\n${states || ''}\n MATRIX\n A 01-\n B 110\n C 021\n ;\nEND;`);
+  const same = (name, got, want) => check(name, JSON.stringify(got) === JSON.stringify(want), got);
+  let x = file(' CHARLABELS\n  [1]  Mouth cone\n  [2]  Lining of the "oral" cavity\n  [3] \'Tail: shape\'\n ;');
+  same('names: one unquoted name per line', x.charLabels, ['Mouth cone', 'Lining of the "oral" cavity', 'Tail: shape']);
+  check('names: ... and no message', !x.warnings.length, x.warnings);
+  x = file(" CHARLABELS\n  [1] 'Mouth cone'\n  [2] 'Tail; whole;\n  [3] 'Owner''s mark'\n ;", " STATELABELS\n  1\n  'absent'\n  'present, but small'\n  ,\n  3 \"no, none\" \"yes\"\n ;");
+  same('names: a missing closing quotation mark', x.charLabels, ['Mouth cone', 'Tail; whole', "Owner's mark"]);
+  check('names: ... is reported', x.warnings.length === 1 && /character 2 has no closing/.test(x.warnings[0]), x.warnings);
+  same('states: names with commas', [x.stateLabels[0], x.stateLabels[2]], [['absent', 'present, but small'], ['no, none', 'yes']]);
+  same('names: ... and the matrix is unharmed', [x.cells, x.errors], [file('').cells, []]);
+  x = file(' CHARLABELS Mouth Tail_shape Colour ;');
+  same('names: single words on one line', x.charLabels, ['Mouth', 'Tail_shape', 'Colour']);
+  x = file(' CHARLABELS Mouth cone Tail shape Colour ;');
+  check('names: no wrong names if they do not fit', !x.charLabels.length && x.warnings.length === 1, [x.charLabels, x.warnings]);
+  x = file(" CHARSTATELABELS 1 'Mouth, inner' / 'no, none' yes, 2 Tail / a b c, 3 Colour ;");
+  same('CHARSTATELABELS: names with commas', [x.charLabels, x.stateLabels], [['Mouth, inner', 'Tail', 'Colour'], [['no, none', 'yes'], ['a', 'b', 'c'], []]]);
+}
+
 console.log(`${pass}/${pass + fail} unit tests passed`);
 process.exit(fail ? 1 : 0);

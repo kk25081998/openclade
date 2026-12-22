@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Character names are read correctly from more files.** A list with one unquoted name per line (as in Wills 2012) gave one name per word, and one missing quotation mark (as in Agnarsson 2004) mixed up the names of all characters. If the names still do not fit the number of characters, characters are shown by number, with a message. The matrix itself was always read correctly, so no tree or length changes.
+- **State names may contain commas.** Before, a comma inside a quoted name split it in two and shifted the names of the states after it.
+- **The suggested groups of dependent characters are also shown by name**, so that they can be checked, and pairs that explain less than half of the gaps are marked. The page says more clearly that the list is a guess.
+- The guide said that several states can mean "absent" in one group. Only one can.
+
 ## 0.5.0 (2026-12-22)
 
 A new interface. The searches and their results are the same as in 0.4.0.

@@ -29,6 +29,45 @@
     return out;
   }
 
+  // A numbered list of names, one per line ("[64] 'Tail shape'"), in which a closing quotation mark is missing: the
+  // name ends with its line. Left alone, one such mark hides everything up to the next quotation mark in the file.
+  function closeQuotes(text, warnings) {
+    return text.replace(/^([ \t]*\[[ \t]*(\d+)[ \t]*\][ \t]*'(?:[^'\r\n]|'')*)(?=\r?\n\s*(?:\[[ \t]*\d+[ \t]*\]|;))/gm, (all, line, num) => {
+      warnings.push('The name of character ' + +num + ' has no closing quotation mark; it was read to the end of its line');
+      return line.replace(/[\s;,]+$/, '') + "'";
+    });
+  }
+
+  // Names in a CHARLABELS command. By the standard, a name with spaces is in quotation marks. Some files instead have
+  // one unquoted name per line, which would otherwise give one name per word. If neither reading fits the number of
+  // characters, there are no names: a wrong name is worse than none.
+  function readCharLabels(s, nchar, warnings) {
+    const names = []; let i = 0;
+    while (true) { const [n, j] = readName(s, i); if (!n) break; names.push(n); i = j; }
+    if (names.length <= nchar) return names;
+    const lines = s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length === nchar) return lines.map((l) => { const [n, j] = readName(l, 0); return j >= l.length ? n : l; });
+    warnings.push('The file\u2019s character names do not fit its ' + nchar + ' characters, so characters are shown by number');
+    return [];
+  }
+
+  // Split at the commas that are not inside a quoted name
+  function splitEntries(s) {
+    const parts = []; let from = 0, start = true;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (start && (ch === "'" || ch === '"')) {
+        let j = i + 1;
+        while (j < s.length && (s[j] !== ch || s[j + 1] === ch)) j += s[j] === ch ? 2 : 1;
+        if (j < s.length) { i = j; start = false; continue; }
+      }
+      if (ch === ',') { parts.push(s.slice(from, i)); from = i + 1; }
+      start = /[\s,\/]/.test(ch);
+    }
+    if (s.slice(from).trim()) parts.push(s.slice(from));
+    return parts;
+  }
+
   // Split text into NEXUS blocks: [{name, body}]
   function nexusBlocks(text) {
     const blocks = [];
@@ -196,7 +235,7 @@
 
   function parseNexus(text) {
     const warnings = [], errors = [];
-    const clean = stripNexusComments(text);
+    const clean = stripNexusComments(closeQuotes(text, warnings));
     const blocks = nexusBlocks(clean);
     let taxaFromBlock = null;
     let result = null;
@@ -217,7 +256,7 @@
         let ntax = taxaFromBlock ? taxaFromBlock.length : null, nchar = null;
         const fmt = { missing: '?', gap: '-', respectCase: false, symbols: null, datatype: 'standard' };
         let interleave = false;
-        let charLabels = null, stateLabels = null, matrixBody = null;
+        let charLabels = null, stateLabels = null, matrixBody = null, labelText = null;
         for (const cmd of commands(b.body)) {
           const head = cmd.split(/\s+/)[0].toLowerCase();
           if (head === 'dimensions') {
@@ -239,12 +278,9 @@
             const parsed = parseCharStateLabels(cmd.replace(/^charstatelabels/i, ''));
             charLabels = parsed.charLabels; stateLabels = parsed.stateLabels;
           } else if (head === 'charlabels') {
-            const s = cmd.replace(/^charlabels/i, '');
-            const names = []; let i = 0;
-            while (true) { const [n, j] = readName(s, i); if (!n) break; names.push(n); i = j; }
-            charLabels = names;
+            labelText = cmd.replace(/^charlabels/i, '');
           } else if (head === 'statelabels') {
-            const parts = cmd.replace(/^statelabels/i, '').split(',');
+            const parts = splitEntries(cmd.replace(/^statelabels/i, ''));
             stateLabels = stateLabels || [];
             for (const p of parts) {
               const m = p.trim().match(/^(\d+)\s*([\s\S]*)$/);
@@ -257,9 +293,9 @@
             matrixBody = cmd.replace(/^matrix/i, '');
           }
         }
-        if (matrixBody === null && (charLabels || stateLabels)) {
+        if (matrixBody === null && (charLabels || stateLabels || labelText !== null)) {
           // label-only block (e.g. Mesquite/MorphoBank exports): keep for later
-          pendingLabels = { charLabels, stateLabels };
+          pendingLabels = { charLabels, stateLabels, labelText };
           continue;
         }
         if (!nchar) { errors.push('NEXUS DIMENSIONS NCHAR is missing'); continue; }
@@ -277,11 +313,13 @@
         if (fmt.missingExtra) {
           for (const r of rows.cells) for (let c = 0; c < r.length; c++) if (Array.isArray(r[c]) && r[c][0] === 'N') r[c] = '?';
         }
+        if (labelText !== null) charLabels = readCharLabels(labelText, nchar, warnings);
         result = finalise(rows.taxa, rows.cells, nchar, ntax, fmt, charLabels, stateLabels, warnings, errors, 'NEXUS');
       }
     }
     if (result) applyNexusSettings(blocks, result);
     if (result && pendingLabels) {
+      if (pendingLabels.labelText !== null) pendingLabels.charLabels = readCharLabels(pendingLabels.labelText, result.nchar, warnings);
       if (pendingLabels.charLabels && !result.charLabels.length) result.charLabels = pendingLabels.charLabels;
       if (pendingLabels.stateLabels && !result.stateLabels.length) result.stateLabels = pendingLabels.stateLabels;
     }
@@ -295,18 +333,7 @@
   function parseCharStateLabels(s) {
     // Format: 1 name / state0 state1, 2 name / s0 s1, ...
     const charLabels = [], stateLabels = [];
-    const parts = [];
-    let cur = '', inQuote = false;
-    for (let i = 0; i < s.length; i++) {
-      const ch = s[i];
-      if (ch === "'") {
-        if (inQuote && s[i + 1] === "'") { cur += "''"; i++; continue; }
-        inQuote = !inQuote;
-      }
-      if (ch === ',' && !inQuote) { parts.push(cur); cur = ''; continue; }
-      cur += ch;
-    }
-    if (cur.trim()) parts.push(cur);
+    const parts = splitEntries(s);
     for (const p of parts) {
       const m = p.trim().match(/^(\d+)\s*([\s\S]*)$/);
       if (!m) continue;

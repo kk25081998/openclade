@@ -88,6 +88,12 @@ function open(hash) { // a fresh page at this address
   check('the R script passes the hierarchy on', /hierarchy <- CharacterHierarchy\("1" = list\(2, 3\)\)/.test(R) && /inapplicable = "hsj", hsj_alpha = 1/.test(R), R.slice(0, 600));
   const saved = JSON.parse(ex['Analysis file: matrix, settings and result, to open in OpenClade and run again']);
   check('the analysis file keeps the settings', saved.form.gap === 'hierarchical' && saved.form.hierarchy === '1=0: 2-3' && saved.form.alpha === '1');
+  // the list in words
+  const words = () => (p.$('hierPairs').hidden ? null : p.$('hierPairs').textContent), put = (text) => { p.$('hierarchy').value = text; p.fire('hierarchy', 'input'); };
+  check('the suggestion is called a guess', /guessed from where the gaps are.*check each one/.test(p.$('hierHint').textContent), p.$('hierHint').textContent);
+  check('the pairs are listed in words', /^Where 1.* is 0.*do not apply:/.test(words()) && p.win.document.querySelectorAll('#hierPairs li').length === 2 && !/Doubtful|undefined/.test(words()), words());
+  put('5=0: 2'); check('a pair that explains few of the gaps is marked', /Doubtful: this explains only \d+ of its \d+ gaps/.test(words()), words());
+  put('1=03: 2'); check('one state means absent', /no state 03/.test(p.$('hierHint').textContent) && words() === null, p.$('hierHint').textContent);
   // mistakes in the box are explained and stop the run
   for (const [text, re] of [['1: 1', /cannot depend on itself/], ['1=0: 2\n4=0: 2', /already depends on character 1/], ['1=0: 99', /numbers from 1 to 8/], ['1=7: 2', /no state 7/], ['1=0: 4\n4=0: 1', /depend on each other/], ['abc', /write it as/]]) {
     p.$('hierarchy').value = text; p.fire('hierarchy', 'input'); p.$('run').click(); await sleep(20);
