@@ -11,7 +11,7 @@ const P = require('../src/parser.js'), E = require('../src/engine.js'), K = requ
 const D = process.env.DATASETS;
 if (!D) { console.error('Set DATASETS to the folder of the 31 TreeSearch matrices.'); process.exit(1); }
 let bad = 0; const fail = (...a) => { if (bad++ < 12) console.log('  FAIL', ...a); };
-const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '../src/kernel/kernel.c'))).digest('hex');
+const hash = crypto.createHash('sha256').update(Buffer.concat(['kernel.c', 'hier.h'].map((f) => fs.readFileSync(path.join(__dirname, '../src/kernel', f))))).digest('hex');
 if (hash !== W.source) fail('src/kernel.wasm.js is out of date: run src/kernel/build.sh');
 
 const files = fs.readdirSync(D).filter((f) => f.endsWith('.nex')).sort();

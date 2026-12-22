@@ -58,8 +58,11 @@
     // typical cost of one step, the scale for "slightly worse" in tree drifting
     let unit = 0, cnt = 0; for (let j = 0; j < nc; j++) if (data.baseW[j] > 0) { unit += data.baseW[j]; cnt++; }
     unit = cnt ? unit / cnt : 1; if (iw) unit *= iw.F[1] / 4;
-    x.init(this.put(Int32Array.from([n, nc, iw ? 1 : 0, data.nGroups, F.length, data.nOrig])), this.put(cols), this.put(tips), this.put(Float64Array.from(data.baseW)),
+    const hs = data.hs && data.hs.blocks.length ? data.hs : null;
+    if (hs) { for (let j = 0; j < nc; j++) cols[4 * j] = hs.inBlock[j]; unit = data.scoreDiv; }
+    x.init(this.put(Int32Array.from([n, nc, iw ? 1 : 0, data.nGroups, F.length, data.nOrig, hs ? hs.blocks.length : 0])), this.put(cols), this.put(tips), this.put(Float64Array.from(data.baseW)),
       this.put(F), this.put(iw ? iw.min : new Int32Array(data.nGroups + 1)), data.tieTol, unit);
+    if (hs) this.setBlocks(hs.blocks);
     this.multPtr = x.alloc(8 * (nc + 1));
     this.treePtr = x.tree();
     // Skipping rearrangements by the screening score (inapplicable-type columns only), in units of one
@@ -73,6 +76,19 @@
     const p = this.x.alloc(a.byteLength + 8);
     new a.constructor(this.x.memory.buffer, p, a.length).set(a);
     return p;
+  };
+  // hierarchical characters: see src/kernel/hier.h
+  Kernel.prototype.setBlocks = function (blocks) {
+    const n = this.n, hdr = [], cost = [], tip = [];
+    for (const b of blocks) {
+      if (b.secs.length > 128) throw new Error('A character may control at most 128 others');
+      let planes = 1; // states of each dependent character numbered from 0
+      const maps = b.secs.map((s) => { let u = 0; for (const x of s.sets) u |= x; const mp = []; for (let q = 0; q < 32; q++) if (u >>> q & 1) mp.push(q); planes = Math.max(planes, mp.length); return mp; });
+      hdr.push(planes, b.j, b.secs.length);
+      cost.push(b.change); for (let j = 0; j < 128; j++) cost.push(j < b.secs.length ? b.secs[j].w : 0);
+      for (let t = 0; t < n; t++) { tip.push(b.only[t]); b.secs.forEach((s, j) => { let y = 0; maps[j].forEach((q, i) => { if (s.sets[t] >>> q & 1) y |= 1 << i; }); tip.push(y); }); }
+    }
+    this.x.setBlocks(this.put(Int32Array.from(hdr)), this.put(Float64Array.from(cost)), this.put(Int32Array.from(tip)));
   };
   Kernel.prototype.setConstraint = function (c) {
     const pos = masks(c && c.pos, this.n), neg = masks(c && c.neg, this.n);

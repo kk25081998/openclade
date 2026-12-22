@@ -64,7 +64,11 @@
     const symIndex = new Map();
     mx.symbols.forEach((s, i) => symIndex.set(s, i));
     const extraBit = mx.symbols.length; // used for 'extra' mode
-    const push = gapMode === 'missing' ? 0 : 1; // keep bit 0 for NA
+    const hsj = gapMode === 'hierarchical';
+    const push = gapMode === 'missing' || hsj ? 0 : 1; // keep bit 0 for NA
+    // Hierarchical characters: which character controls which (see hierarchy() below)
+    const blocks = hsj ? hierarchy(mx, co) : [], roleOf = new Map();
+    blocks.forEach((b, i) => { roleOf.set(b.c, { b: i, primary: true }); b.deps.forEach((c) => roleOf.set(c, { b: i, primary: false })); });
     const ordIn = co.applyOrdered !== false && mx.ordered ? mx.ordered : null;
     const wIn = co.applyWeights !== false && mx.weights ? mx.weights : null;
     const exIn = co.applyExcluded !== false && mx.excluded ? mx.excluded : null;
@@ -96,9 +100,15 @@
       let ord = !!(ordIn && ordIn[c]) && hi - lo > 1; // two-state characters are the same ordered or not
       // A gap read as one more state has no place in the order of the others.
       if (ord && gapMode === 'extra' && gAny > 0) { ord = false; orderedAsUnordered.push(c); }
+      if (ord && roleOf.has(c)) { ord = false; orderedAsUnordered.push(c); } // the method compares states as equal or not
       charOrdered[c] = ord ? 1 : 0;
       charLo[c] = lo === Infinity ? 0 : lo;
-      if (!ord) { charCols[c].push(cols.length); cols.push({ c, th: -1, na, rf: 0 }); }
+      if (!ord) {
+        charCols[c].push(cols.length); cols.push({ c, th: -1, na, rf: 0 });
+        const role = roleOf.get(c);
+        // a controlling character with several states besides "absent": which of them it is counts as one more dependent character
+        if (role && role.primary && blocks[role.b].states.length > 1) { charCols[c].push(cols.length); cols.push({ c, th: -1, na: false, rf: 0, form: 1 }); }
+      }
       else if (co.orderedRegions === 'decompose') { charLo[c] = 0; for (let th = 1; th <= hi; th++) { charCols[c].push(cols.length); cols.push({ c, th, na, rf: 0 }); } }
       else for (let th = lo + 1; th <= hi; th++) { charCols[c].push(cols.length); cols.push({ c, th, na, rf: na && th > lo + 1 ? 1 : 0 }); }
     }
@@ -132,6 +142,13 @@
           for (const s of cell) { if (s === '-') continue; const i = symIndex.get(s); if (i < mn) mn = i; if (i > mx2) mx2 = i; }
           v = (mn < col.th ? LOW : 0) | (mx2 >= col.th ? HIGH : 0);
         }
+        if (hsj && roleOf.has(c)) { // presence or absence of the structure, and which form it has
+          const role = roleOf.get(c), bl = blocks[role.b];
+          if (role.primary && v !== MISSING) {
+            if (col.form) { v = 0; for (const s of cell) if (bl.states.includes(s)) v |= 1 << symIndex.get(s); if (!v || cell.includes(bl.absent)) v = MISSING; }
+            else if (bl.states.length > 1) v = (cell.includes(bl.absent) ? 1 << symIndex.get(bl.absent) : 0) | (cell.some((s) => bl.states.includes(s)) ? 1 << symIndex.get(bl.states[0]) : 0);
+          } else if (!role.primary && bl.only[t] !== 2) v = MISSING; // scored although the structure is, or may be, absent
+        }
         tips[t * nchar + j] = v;
         // Screening copy: gaps as missing data gives a lower bound on the length of an
         // inapplicable-type column (checked in test/screen_bound.js). Columns that do not
@@ -159,8 +176,118 @@
       gIsNA: Uint8Array.from(gIsNA), nGroups: gStart.length, nStdGroups, iw: null, tieTol: 0,
     };
     const k = co.concavity;
-    if (k != null && isFinite(k) && k > 0) setImplied(data, k);
+    if (hsj) setHierarchy(data, mx, blocks, co.alpha);
+    else if (k != null && isFinite(k) && k > 0) setImplied(data, k);
     return data;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Hierarchical characters (Hopkins & St John 2021)                    */
+  /* ------------------------------------------------------------------ */
+  // co.hierarchy: [{ c, absent, deps }]: character c controls the characters deps, which do not apply
+  // to taxa where c has the state `absent`. A dependent character may itself be listed as c.
+  // Returns one block per top-level controlling character:
+  //   { c, absent, states (the other states), deps, share (of the block's dependent part, sums to 1), only (per tip: 1 absent, 2 present, 3 either) }
+  function hierarchy(mx, co) {
+    const n = mx.taxa.length, list = (co.hierarchy || []).map((h) => ({ c: h.c, absent: h.absent, deps: h.deps.slice() }));
+    const wIn = co.applyWeights !== false && mx.weights ? mx.weights : null, exIn = co.applyExcluded !== false && mx.excluded ? mx.excluded : null;
+    const weight = (c) => (exIn && exIn[c] ? 0 : wIn && wIn[c] != null && isFinite(wIn[c]) ? Math.max(0, +wIn[c]) : 1);
+    const by = new Map(); for (const h of list) if (weight(h.c) > 0) by.set(h.c, h);
+    const under = new Set(); for (const h of by.values()) for (const c of h.deps) under.add(c);
+    const out = [];
+    for (const h of by.values()) {
+      if (under.has(h.c)) continue;
+      const deps = [], share = [], seen = new Set([h.c]);
+      const states = [...new Set(mx.cells.flatMap((row) => (Array.isArray(row[h.c]) ? row[h.c] : [])))].filter((s) => s !== '-' && s !== h.absent).sort((a, b) => mx.symbols.indexOf(a) - mx.symbols.indexOf(b));
+      // Characters nested deeper share the part of the character that controls them, so that a branch never
+      // costs more than one step per top-level character
+      (function add(x, part, top) {
+        const use = x.deps.filter((c) => weight(c) > 0 && !seen.has(c)); use.forEach((c) => seen.add(c));
+        let tot = 0; for (const c of use) tot += weight(c);
+        if (top && states.length > 1) tot += 1;
+        if (top) out.push({ c: h.c, absent: h.absent, states, deps, share, form: states.length > 1 ? 1 / tot : 0 });
+        for (const c of use) { deps.push(c); share.push(part * weight(c) / tot); }
+        for (const c of use) if (by.has(c)) add(by.get(c), part * weight(c) / tot * (co.alpha == null ? 1 : co.alpha), false);
+      })(h, 1, true);
+      const b = out[out.length - 1];
+      b.only = new Uint8Array(n);
+      for (let t = 0; t < n; t++) {
+        const cell = mx.cells[t][h.c];
+        // a taxon with a dependent character scored has the structure, even if the controlling character is unknown
+        if (cell === '?') b.only[t] = deps.some((c) => Array.isArray(mx.cells[t][c]) && !mx.cells[t][c].includes('-')) ? 2 : 3;
+        else if (cell === '-') b.only[t] = 1;
+        else for (const s of cell) b.only[t] |= s === '-' || s === h.absent ? 1 : 2;
+      }
+    }
+    return out;
+  }
+  // The score of a block on a tree is the least cost, over all assignments of states to the internal nodes, of
+  //   1 for each branch where the structure is gained or lost, and
+  //   alpha * (share of the dependent characters that differ) for each branch with the structure at both ends.
+  // Costs are held as integers. When the shares have a small common denominator they are exact.
+  function setHierarchy(data, mx, blocks, alpha) {
+    const a = alpha == null ? 1 : Math.max(0, Math.min(1, alpha)), n = data.ntax, nc = data.nchar;
+    const gcd = (x, y) => (y ? gcd(y, x % y) : x);
+    let SC = 1, exact = true;
+    const den = (x) => { for (let d = 1; d <= 100000; d++) if (Math.abs(x * d - Math.round(x * d)) < 1e-9 * d) return d; return 0; };
+    for (const b of blocks) for (const x of b.share.concat(b.form ? [b.form] : [])) { const d = den(x * a); if (!d) { exact = false; break; } SC = SC / gcd(SC, d) * d; if (SC > 1 << 22) { exact = false; break; } }
+    if (!exact) SC = 1 << 24;
+    SC *= 2; // the screen uses half costs
+    data.scoreDiv = data.wScale * SC;
+    const inBlock = new Uint8Array(nc);
+    const hb = blocks.map((b) => {
+      const W = data.baseW[data.charCols[b.c][0]] * SC, prim = data.charCols[b.c][0], secs = [];
+      const push1 = (j, share) => {
+        const w = Math.round(W * a * share), sets = new Int32Array(n);
+        for (let t = 0; t < n; t++) { const v = data.tips[t * nc + j]; sets[t] = v === MISSING || b.only[t] === 1 ? 0 : v; } // 0 = no information
+        inBlock[j] = 1; secs.push({ j, w, sets });
+      };
+      b.deps.forEach((c, i) => { if (data.charCols[c].length) push1(data.charCols[c][0], b.share[i]); });
+      if (b.form) push1(data.charCols[b.c][1], b.form);
+      inBlock[prim] = 1;
+      return { c: b.c, absent: b.absent, j: prim, change: W, only: b.only, secs };
+    });
+    for (let j = 0; j < nc; j++) if (!inBlock[j]) data.baseW[j] *= SC;
+    // Weights of the block's columns in the screen, where each is scored on its own with gaps as missing data
+    // (steps F0 for the controlling character, F for the others). The screen never exceeds the score: joining
+    // k separate stretches with the structure adds at most k - 1 changes to a dependent character, and there
+    // are at least k - 1 gains and losses, so for any q from 0 to 1 the cost is at least
+    // (change - q * total w) F0 + sum of q w F, as long as the first factor is not negative.
+    for (const b of hb) {
+      let tot = 0; for (const s of b.secs) tot += s.w;
+      const q = tot > 0 ? Math.min(0.5, b.change / tot) : 0;
+      data.baseW[b.j] = Math.max(0, Math.floor(b.change - q * tot)); for (const s of b.secs) data.baseW[s.j] = Math.floor(q * s.w);
+    }
+    data.hs = { alpha: a, blocks: hb, inBlock };
+    data.tieTol = exact ? 0 : hb.reduce((x, b) => x + b.secs.length, 0) * 8;
+    return data;
+  }
+  // Exact cost of one block on a tree. Going up the tree, each node keeps the least cost with the structure
+  // absent, and for the structure present a list of possibilities { cost, sets }: the cost if every dependent
+  // character has a state in its set, plus w for each that does not (Fitch's sets). More than one is needed
+  // where going through a stretch without the structure is cheaper for some states and not for others.
+  function blockCost(b, tree, n, post) {
+    const m = b.secs.length, CH = b.change, w = b.secs.map((s) => s.w), node = new Array(2 * n - 1), ALL = -1;
+    const free = new Int32Array(m).fill(ALL);
+    // x is at least as good as y whatever the states at the node above
+    const covers = (x, y) => { let c = x.cost; if (c > y.cost) return false; for (let i = 0; i < m && c <= y.cost; i++) if (y.sets[i] & ~x.sets[i]) c += w[i]; return c <= y.cost; };
+    const add = (list, x) => { for (const y of list) if (covers(y, x)) return; for (let i = list.length - 1; i >= 0; i--) if (covers(x, list[i])) list.splice(i, 1); list.push(x); };
+    for (let t = 0; t < n; t++) node[t] = { a: b.only[t] & 1 ? 0 : Infinity, p: b.only[t] & 2 ? [{ cost: 0, sets: Int32Array.from(b.secs, (s) => s.sets[t] || ALL) }] : [] };
+    const least = (x) => { let c = Infinity; for (const h of x.p) if (h.cost < c) c = h.cost; return c; };
+    for (const v of post) {
+      const x = node[tree.left[v]], y = node[tree.right[v]], up = (z) => { const l = []; for (const h of z.p) add(l, h); add(l, { cost: z.a + CH, sets: free }); return l; };
+      const o = { a: Math.min(x.a, least(x) + CH) + Math.min(y.a, least(y) + CH), p: [] };
+      for (const g of up(x)) for (const h of up(y)) {
+        let cost = g.cost + h.cost; if (cost === Infinity) continue;
+        const sets = new Int32Array(m);
+        for (let i = 0; i < m; i++) { const q = g.sets[i] & h.sets[i]; if (q) sets[i] = q; else { sets[i] = g.sets[i] | h.sets[i]; cost += w[i]; } }
+        if (cost < o.a + CH) add(o.p, { cost, sets });
+      }
+      o.a = Math.min(o.a, least(o) + CH);
+      node[v] = o;
+    }
+    const r = node[tree.root];
+    return Math.min(r.a, least(r));
   }
 
   // Implied weighting (Goloboff 1993): a character with e extra steps costs e / (e + k).
@@ -548,6 +675,12 @@
   // (both as integers; divide by data.scoreDiv to display). If `steps` (one entry per
   // column) is supplied, weighted steps per column are written to it.
   Scorer.prototype.length = function (tree, weights, steps, naOnly) {
+    if (this.data.hs) {
+      const d = this.data, hs = d.hs, cs = this.colSteps(tree); let s = 0;
+      for (let j = 0; j < d.nchar; j++) if (!hs.inBlock[j]) s += d.baseW[j] * cs[j];
+      for (const b of hs.blocks) s += blockCost(b, tree, d.ntax, this.post);
+      return s;
+    }
     const cs = this.colSteps(tree, naOnly), w = weights || this.weights;
     if (steps) for (let j = 0; j < cs.length; j++) steps[j] = w[j] * cs[j];
     return cost(this.data, cs, w, naOnly);
@@ -617,6 +750,12 @@
   function charStatesAt(data, fin, v, c) {
     const cols = data.charCols[c], nc = data.nchar;
     if (!cols.length) return '?';
+    if (!data.charOrdered[c] && cols.length > 1) { // controlling character with several states besides "absent"
+      const a = setToStates(fin[v * nc + cols[0]], data), b = setToStates(fin[v * nc + cols[1]], data);
+      if (a === '?') return '?';
+      const bl = data.hs.blocks.find((x) => x.c === c), gone = a.filter((s) => s === bl.absent);
+      return gone.length === a.length ? a : gone.concat(b === '?' ? a.filter((s) => s !== bl.absent) : b);
+    }
     if (!data.charOrdered[c]) return setToStates(fin[v * nc + cols[0]], data);
     // ordered: states consistent with every threshold column
     const LOW = 1 << data.push, HIGH = 1 << (data.push + 1), lo = data.charLo[c];
@@ -2099,7 +2238,7 @@
     for (let c = 0; c < data.nOrig; c++) {
       const cols = data.charCols[c];
       if (!cols.length) continue;
-      if (one && !data.charNA[c]) {
+      if (one && !data.charNA[c] && (data.charOrdered[c] || cols.length === 1)) {
         const st = oneMPR(data, tree, c, pre, depth, sign);
         if (!st) continue;
         for (let q = 1; q < pre.length; q++) {
@@ -2332,6 +2471,7 @@
   }
 
   const api = {
+    hierarchy, blockCost,
     NA, MISSING, ISAPPLIC, RNG, encode, setImplied, cost, expandWeights, mixSeed, Tree, postorder, fromNested, toNested, rootOn, randomTree,
     toNewick, nestedToNewick, parseNewick, parseTrees, Scorer, NAInc, Searcher, charBounds, charStats, charStatesAt, clades, treeKey, consensus, consensusOfKeys,
     nestedFromTree, analyse, searchOpts, repsNeeded, replicate, sectorial, finishTrees, mergeAndFinish, fuse, collectEqual, Pool, resample, resampleRep, bremer,

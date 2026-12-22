@@ -218,8 +218,8 @@ static inline void upNode(const int *t, int v, int pch) {
     if (differ(o, p2[v], kRow) | differ(ac, pa[v], kb)) { c2[v] = 1; p2[v] = o; pa[v] = ac; }
   }
 }
-static double naDelta(const int *t, int s, int p, int g, int q) {
-  int root = ROOT(t), k = 0, z = 0;
+static int chain(const int *t, int s, int p, int g, int q) {
+  int root = ROOT(t), k = 0;
   /* chn: every node with a changed place below it (or at it), children before parents */
   if (q != s) { /* the nodes between q and s, turned round by the rerooting */
     int i = 0; for (int v = P(bT, q); v != s; v = P(bT, v)) { chn[k++] = v; sd[v] = 1; }
@@ -234,6 +234,10 @@ static double naDelta(const int *t, int s, int p, int g, int q) {
     for (int w = g; w != v; w = P(t, w)) { chn[k++] = w; onC[w] = 0; }
     for (; v >= 0; v = P(t, v)) { chn[k++] = v; onC[v] = 0; }
   }
+  return k;
+}
+static double naDelta(const int *t, int s, int p, int g, int q) {
+  int root = ROOT(t), k = chain(t, s, p, g, q), z = 0;
   for (int i = 0; i < k; i++) onC[chn[i]] = 1;
   for (int i = 0; i < k; i++) {
     int v = chn[i], l = L(t, v), r = R(t, v);
@@ -277,6 +281,13 @@ static double naDelta(const int *t, int s, int p, int g, int q) {
   return tot;
 }
 
+#define NEWV(k) ((V *)memset(malloc(sizeof(V) * (size_t)(k) + 16), 0, sizeof(V) * (size_t)(k)))
+#define NEWI(k) ((int *)memset(malloc(sizeof(int) * (size_t)(k) + 16), 0, sizeof(int) * (size_t)(k)))
+#define NEWD(k) ((double *)memset(malloc(sizeof(double) * (size_t)(k) + 16), 0, sizeof(double) * (size_t)(k)))
+#include "hier.h"
+#define EX (kb || hb) /* part of the score cannot be read off the screen */
+static double exBase(const int *t) { return hb ? hsBase(t) : naBase(t); }
+
 /* ---- full score of a tree; *screen gets the lower bound ---- */
 static double fitchCost(const int *t, double *screen) {
   int c = order(t, ROOT(t), preA); long a = 0, b = 0; double da = 0, db = 0;
@@ -296,7 +307,7 @@ static double fitchCost(const int *t, double *screen) {
   if (screen) *screen = da + db;
   return da;
 }
-static double scoreTree(const int *t) { double s = fitchCost(t, 0); if (kb) { s += naBase(t); naStale = 1; } return s; }
+static double scoreTree(const int *t) { double s = fitchCost(t, 0); if (EX) { s += exBase(t); naStale = 1; } return s; }
 
 /* ---- topological constraints ---- */
 static int nPos, nNeg; static unsigned char *cMask; static int *cntA, *sizA; static unsigned char *present;
@@ -483,10 +494,10 @@ static double clip(int s, double cur, int tbr, int mode, int *moved) {
     }
   }
   double lbMax = lim;
-  if (slack >= 0 && kb && !fastMode && mode == 0) { double c = curScreen + slack; if (c < lbMax) lbMax = c; }
-  if (slack >= 0 && kb && !fastMode && mode == DRIFT) { double c = curScreen + slack + 3 * unitCost; if (c < lbMax) lbMax = c; }
-  if (keepSlack >= 0 && kb && mode == KEEP) { double c = curScreen + keepSlack; if (c < lbMax) lbMax = c; }
-  const int cut = slack >= 0 && kb && !fastMode && mode == 0 && lbMax < lim;
+  if (slack >= 0 && EX && !fastMode && mode == 0) { double c = curScreen + slack; if (c < lbMax) lbMax = c; }
+  if (slack >= 0 && EX && !fastMode && mode == DRIFT) { double c = curScreen + slack + 3 * unitCost; if (c < lbMax) lbMax = c; }
+  if (keepSlack >= 0 && EX && mode == KEEP) { double c = curScreen + keepSlack; if (c < lbMax) lbMax = c; }
+  const int cut = slack >= 0 && EX && !fastMode && mode == 0 && lbMax < lim;
   long ilim = 0, ibase = 0; if (planes && !iw) { ibase = (long)base; ilim = (long)lbMax; }
   else { /* costs rounded down to 8-bit integers, as bit planes: a quick lower bound of the screen */
     double top = 0;
@@ -540,14 +551,14 @@ static double clip(int s, double cur, int tbr, int mode, int *moved) {
   if (!nk) return cur;
   if (mode == 0 || mode == SCAN) { if (nk > 1) sortCand(nk); }
   else if (mode == DRIFT) for (int i = nk - 1; i > 0; i--) { int j = ri(i + 1); Cand x = cand[i]; cand[i] = cand[j]; cand[j] = x; }
-  if (kb && !fastMode && naStale) { naBase(t); naStale = 0; }
+  if (EX && !fastMode && naStale) { exBase(t); naStale = 0; }
   double best = lim; int got = 0;
   for (int i = 0; i < nk; i++) {
     if ((mode == 0 || mode == SCAN) && cand[i].lb >= best) break;
     copyTree(wT, cT); reroot(wT, s, cand[i].q); if (!whole) regraft(wT, p, s, cand[i].e);
     if (nPos + nNeg && !allowed(wT, 0)) continue;
     double sc = cand[i].lb;
-    if (kb && !fastMode) {
+    if (EX && !fastMode) {
       nEval++;
       /* exact cost of the standard columns alone */
       const V *a = cand[i].q == s ? XS : ROW(X, cand[i].q), *b = ROW(X, cand[i].e);
@@ -560,7 +571,7 @@ static double clip(int s, double cur, int tbr, int mode, int *moved) {
         else if (planes) sc += planeCost(st, wp + q * NWP); else sc += maskCost(st, sw + q * 128);
       }
       for (int z = 0; z < nt; z++) { int g = gTouch[z]; sc += gW[g] * Fv(gCnt[g] + gTmp[g] - gMin[g]) - gE0[g]; gTmp[g] = 0; }
-      sc += naDelta(wT, s, p, whole ? -1 : P(t, p), cand[i].q);
+      sc += (hb ? hsDelta : naDelta)(wT, s, p, whole ? -1 : P(t, p), cand[i].q);
     }
     if (mode == KEEP) {
       if (sc < cur - tol) { copyTree(bestT, wT); *moved = 1; return sc; }
@@ -596,25 +607,26 @@ static double climbT(double cur, int tbr) {
 }
 /* With slack >= 0 the climb first skips rearrangements whose screen is clearly worse, then finishes exactly. */
 static double climbS(double cur, int tbr) { /* the skipping climb alone */
-  if (!kb || wSlack < 0) return climbT(cur, tbr);
+  if (!EX || wSlack < 0) return climbT(cur, tbr);
   slack = wSlack; cur = climbT(cur, tbr); slack = -1; return cur;
 }
 EXPORT(climb) double climb(int tbr) {
   double cur = scoreTree(T); changed();
-  if (kb && wSlack >= 0) cur = climbS(cur, tbr);
+  if (EX && wSlack >= 0) cur = climbS(cur, tbr);
   return climbT(cur, tbr);
 }
 static void setWeights(const double *mult) { /* mult: one factor per column, or 0 for the base weights */
   planes = !iw; nwp = 1;
   memset(wp, 0, sizeof(V) * (size_t)nb * NWP); if (kb) memset(kwp, 0, sizeof(V) * (size_t)kb * NWP);
+  for (int b = 0; b < hb; b++) hMul[b] = mult ? mult[hCol[b]] : 1;
   for (int j = 0; j < nc; j++) { double w = baseW[j] * (mult ? mult[j] : 1); if (w >= 32 || w != (double)(int)w) planes = 0; }
   for (int j = 0; j < nc; j++) {
     double w = baseW[j] * (mult ? mult[j] : 1); int b = cB[j], q = cQ[j];
-    sw[b * 128 + q] = w; gW[cGrp[j]] = w; if (cNA[j]) kwt[kB[j] * 128 + kQ[j]] = w;
+    sw[b * 128 + q] = w; gW[cGrp[j]] = w; if (kb && cNA[j]) kwt[kB[j] * 128 + kQ[j]] = w;
     if (planes) for (int z = 0; z < NWP; z++) if ((int)w >> z & 1) {
       if (z + 1 > nwp) nwp = z + 1;
       wp[b * NWP + z][q >> 6] |= 1ULL << (q & 63);
-      if (cNA[j]) kwp[kB[j] * NWP + z][kQ[j] >> 6] |= 1ULL << (kQ[j] & 63);
+      if (kb && cNA[j]) kwp[kB[j] * NWP + z][kQ[j] >> 6] |= 1ULL << (kQ[j] & 63);
     }
   }
   changed();
@@ -648,16 +660,11 @@ static double driftT(double cur, int moves) {
 EXPORT(drift) double drift(int moves) { double cur = scoreTree(T); changed(); return driftT(cur, moves); }
 
 /* ---- random addition sequence ---- */
-static int *ordA; static double *edgeC; static int breakNeg(void);
-EXPORT(wagner) int wagner(void) {
-  for (int i = 0; i < n - 1; i++) ordA[i] = i + 1;
-  shuffle(ordA, n - 1);
-  memset(T, 255, sizeof(int) * (size_t)treeInts); memset(present, 0, (size_t)n);
-  int nx = n, r = nx++, u = nx++;
-  ROOT(T) = r; L(T, r) = 0; R(T, r) = u; P(T, 0) = r; P(T, u) = r; L(T, u) = ordA[0]; R(T, u) = ordA[1]; P(T, ordA[0]) = u; P(T, ordA[1]) = u;
-  present[0] = present[ordA[0]] = present[ordA[1]] = 1;
-  for (int i = 2; i < n - 1; i++) {
-    int tip = ordA[i], c = order(T, r, preB);
+static int *ordA; static double *edgeC; static int breakNeg(void); static Tree repT; static int *idStk, idN;
+/* joins a tip to the best branch of T through the free node w; 0 if the constraints allow none */
+static int place(int tip, int w) {
+  {
+    int r = ROOT(T), c = order(T, r, preB);
     for (int k = c - 1; k >= 0; k--) { int v = preB[k]; if (v >= n) fitQ(ROW(D, v), ROW(D, L(T, v)), ROW(D, R(T, v))); }
     if (iw) { /* homoplasy so far decides what another step costs */
       memset(gCnt, 0, sizeof(int) * (size_t)ng);
@@ -679,19 +686,46 @@ EXPORT(wagner) int wagner(void) {
       }
       eM[ne] = e; edgeC[ne++] = s;
     }
-    int w = nx++; present[tip] = 1;
+    present[tip] = 1;
     for (;;) {
       int be = -1, tie = 0; double best = 0;
       for (int k = 0; k < ne; k++) { if (edgeC[k] < 0) continue; if (be < 0 || edgeC[k] < best) { best = edgeC[k]; be = k; tie = 1; } else if (edgeC[k] == best && ri(++tie) == 0) be = k; }
-      if (be < 0) return -1; /* the constraints cannot all be satisfied together */
+      if (be < 0) return 0; /* the constraints cannot all be satisfied together */
       copyTree(saveT, T); regraft(T, w, tip, eM[be]);
       if (!nPos || allowed(T, 1)) break;
       copyTree(T, saveT); edgeC[be] = -1;
     }
   }
+  return 1;
+}
+EXPORT(wagner) int wagner(void) {
+  for (int i = 0; i < n - 1; i++) ordA[i] = i + 1;
+  shuffle(ordA, n - 1);
+  memset(T, 255, sizeof(int) * (size_t)treeInts); memset(present, 0, (size_t)n);
+  int nx = n, r = nx++, u = nx++;
+  ROOT(T) = r; L(T, r) = 0; R(T, r) = u; P(T, 0) = r; P(T, u) = r; L(T, u) = ordA[0]; R(T, u) = ordA[1]; P(T, ordA[0]) = u; P(T, ordA[1]) = u;
+  present[0] = present[ordA[0]] = present[ordA[1]] = 1;
+  for (int i = 2; i < n - 1; i++) if (!place(ordA[i], nx++)) return -1;
   changed();
   if (nNeg && !breakNeg()) return -2;
   return 0;
+}
+/* takes a random share of the tips off the tree and puts them back one by one, each in its best place */
+EXPORT(reinsert) int reinsert(double share) {
+  int k = 0, z = 0; memset(present, 1, (size_t)n);
+  for (int i = 1; i < n; i++) if (rf01() < share && P(T, i) != ROOT(T)) ordA[k++] = i;
+  if (k > n - 5) k = n - 5;
+  shuffle(ordA, k); copyTree(repT, T);
+  for (int i = 0; i < k; i++) {
+    int x = ordA[i], p = P(T, x), g = P(T, p), sib = L(T, p) == x ? R(T, p) : L(T, p);
+    if (g < 0) { present[x] = 1; ordA[i--] = ordA[--k]; continue; } /* now joined at the root: stays */
+    if (L(T, g) == p) L(T, g) = sib; else R(T, g) = sib;
+    P(T, sib) = g; idStk[z++] = p; present[x] = 0;
+  }
+  for (int i = 0; i < k; i++) if (!place(ordA[i], idStk[--z])) { copyTree(T, repT); break; }
+  changed();
+  if (nPos + nNeg && !allowed(T, 0)) { copyTree(T, repT); changed(); }
+  return k;
 }
 /* move single tips until none of the forbidden groups is a clade */
 static int breakNeg(void) {
@@ -757,7 +791,7 @@ static u64 collapsed(const int *t) {
   for (int i = 1; i < c; i++) {
     int v = preC[i]; if (v < n) continue;
     int l = L(t, v), r = R(t, v), sup = P(t, v) == root; const V *an = ROW(FN, P(t, v)), *d = ROW(ND, v), *a = l < n ? ROW(D, l) : ROW(ND, l), *b = r < n ? ROW(D, r) : ROW(ND, r); V *o = ROW(FN, v);
-    for (int q = 0; q < nbStd; q++) {
+    for (int q = 0; q < (hb ? nb : nbStd); q++) {
       int f = bo[q], np = bp[q]; V ns = ZERO, lr = ZERO, is = ZERO;
       for (int p = 0; p < np; p++) { ns |= an[f + p] & ~d[f + p]; lr |= a[f + p] & b[f + p]; }
       for (int p = 0; p < np; p++) { V A = an[f + p], e = d[f + p], x = (~ns & A) | (ns & lr & (e | (A & (a[f + p] | b[f + p])))) | (ns & ~lr & (e | A)); o[f + p] = x; is |= x & A; }
@@ -832,7 +866,7 @@ static void shapes(const int *t, u64 *h, int *z, u64 *sh) {
   int c = order(t, ROOT(t), preC);
   for (int i = c - 1; i >= 0; i--) { int v = preC[i]; if (v < n) { h[v] = zob[v]; z[v] = 1; sh[v] = 0; } else { int l = L(t, v), r = R(t, v); h[v] = h[l] ^ h[r]; z[v] = z[l] + z[r]; sh[v] = sh[l] + sh[r] + mix64(h[v]); } }
 }
-static int *idStk, idN;
+
 static int graft(const int *d, int v, Tree t) { /* copy clade v of tree d, using freed node numbers */
   if (v < n) return v;
   int a = graft(d, L(d, v), t), b = graft(d, R(d, v), t), id = idStk[--idN];
@@ -900,9 +934,9 @@ static double improveT(double cur, int iters, int driftOn, int tbrPert, double t
 }
 EXPORT(replicate) double replicate(int iters, int driftOn, int tbrPert) {
   if (wagner() < 0) return -1;
-  if (kb) { fastMode = 1; downAll(); climbT(curScreen, 1); fastMode = 0; changed(); }
+  if (EX) { fastMode = 1; downAll(); climbT(curScreen, 1); fastMode = 0; changed(); }
   double cur = scoreTree(T); changed(); cur = improveT(climbS(cur, 1), iters, driftOn, tbrPert, -1);
-  if (kb && wSlack >= 0) { slack = keepSlack; cur = climbT(cur, 1); slack = -1; } /* skips only what is very unlikely to be better */
+  if (EX && wSlack >= 0) { slack = keepSlack; cur = climbT(cur, 1); slack = -1; } /* skips only what is very unlikely to be better */
   return cur;
 }
 /* The same from the current tree, which must be allowed by the constraints, until `target` is reached. */
@@ -939,11 +973,8 @@ EXPORT(setConstraint) void setConstraint(int np, int nn, const unsigned char *ma
  * cols: per column isNA, regionFree, group, character
  * tips: nc rows of n state sets (bit 0 = inapplicable token in inapplicable-type columns; -1 = unknown)
  * w:    weight per column; f: table of implied-weights costs; gm: minimum steps per group */
-#define NEWV(k) ((V *)memset(malloc(sizeof(V) * (size_t)(k) + 16), 0, sizeof(V) * (size_t)(k)))
-#define NEWI(k) ((int *)memset(malloc(sizeof(int) * (size_t)(k) + 16), 0, sizeof(int) * (size_t)(k)))
-#define NEWD(k) ((double *)memset(malloc(sizeof(double) * (size_t)(k) + 16), 0, sizeof(double) * (size_t)(k)))
 EXPORT(init) void init(const int *hdr, const int *cols, const int *tips, const double *w, const double *f, const int *gm, double tol, double unit) {
-  n = hdr[0]; nc = hdr[1]; iw = hdr[2]; ng = hdr[3]; fsz = hdr[4]; nChar = hdr[5]; m = 2 * n - 1; treeInts = 3 * m + 1;
+  n = hdr[0]; nc = hdr[1]; iw = hdr[2]; ng = hdr[3]; fsz = hdr[4]; nChar = hdr[5]; hb = hdr[6]; m = 2 * n - 1; treeInts = 3 * m + 1;
   tieTol = tol; unitCost = unit; slack = -1;
   cNA = NEWI(nc); cGrp = NEWI(nc); cB = NEWI(nc); cQ = NEWI(nc); kB = NEWI(nc); kQ = NEWI(nc); cChar = NEWI(nc); baseW = NEWD(nc);
   int *ks = NEWI(nc), *mp = NEWI(nc * 32), *ord = NEWI(nc), *rfc = NEWI(nc);
@@ -966,7 +997,7 @@ EXPORT(init) void init(const int *hdr, const int *cols, const int *tips, const d
   if (!inNA) nbStd = nb;
   for (int q = 0; q < nb; q++) { bo[q] = rowLen; rowLen += bp[q]; }
   pos = 128;
-  for (int i = 0; i < nc; i++) { int j = ord[i]; if (!cNA[j]) continue; if (pos == 128) { kb++; pos = 0; } kB[j] = kb - 1; kQ[j] = pos++; if (ks[j] + 1 > kp[kb - 1]) kp[kb - 1] = ks[j] + 1; }
+  for (int i = 0; i < nc; i++) { int j = ord[i]; if (!cNA[j] || hb) continue; if (pos == 128) { kb++; pos = 0; } kB[j] = kb - 1; kQ[j] = pos++; if (ks[j] + 1 > kp[kb - 1]) kp[kb - 1] = ks[j] + 1; }
   for (int q = 0; q < kb; q++) { ko[q] = kRow; kRow += kp[q]; }
   int rl = rowLen ? rowLen : 1, kr = kRow ? kRow : 1, k1 = kb ? kb : 1, n1 = nb ? nb : 1;
   valid = NEWV(n1); multiS = NEWV(n1); tipS = NEWV(n * rl); kvalid = NEWV(k1); krf = NEWV(k1); tipK = NEWV(n * kr);
@@ -983,7 +1014,7 @@ EXPORT(init) void init(const int *hdr, const int *cols, const int *tips, const d
       for (int s = 0; s < 32; s++) if (mp[j * 32 + s] >= 0 && (all || ((u32)x >> s & 1))) tipS[t * rl + bo[b] + mp[j * 32 + s]][h] |= bit;
       if (all) for (int p = 0; p < bp[b]; p++) tipS[t * rl + bo[b] + p][h] |= bit;
     }
-    if (cNA[j]) {
+    if (cNA[j] && !hb) {
       b = kB[j]; q = kQ[j]; bit = 1ULL << (q & 63); h = q >> 6; kvalid[b][h] |= bit; kg[b * 128 + q] = cGrp[j]; if (rfc[j]) krf[b][h] |= bit;
       for (int t = 0; t < n; t++) {
         int x = tips[j * n + t];
@@ -1009,6 +1040,7 @@ EXPORT(init) void init(const int *hdr, const int *cols, const int *tips, const d
   for (int t = 0; t < n; t++) zob[t] = mix64(0x9E3779B97F4A7C15ULL * (u64)(t + 1));
   chMult = NEWD(nChar + 1); multNow = NEWD(nc + 1);
   outRec = 3 + 2 * (n - 1);
+  if (hb) { hO = NEWI(hb); hP = NEWI(hb); hCol = NEWI(hb); hNg = NEWI(hb); hCh = NEWD(hb); hTot = NEWD(hb); hW = NEWD(hb * 128); hMul = NEWD(hb); hGw = NEWD(hb * HG); hAll = NEWV(hb); hGm = NEWV(hb * HG); }
   if (n > 100) { regSize = 100; regRounds = n / 8; } else regSize = 0;
   setWeights(0);
 }

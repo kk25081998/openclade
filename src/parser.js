@@ -633,6 +633,31 @@
     return { chars: out, counts, noParent, withGaps: out.length, withParent: out.length - noParent };
   }
 
+  // Which character controls which, worked out from where the gaps are (see lintInapplicable):
+  // [{ c, absent, deps, agree }], sorted by c. minAgree: share of taxa that must fit "gap exactly
+  // where character c has the state `absent`". `loose` lists the characters with gaps left over.
+  function findHierarchy(mx, minAgree) {
+    const lint = lintInapplicable(mx, { minAgree: minAgree || 0.9 }), by = new Map(), loose = [], up = new Map();
+    for (const r of lint.chars) {
+      if (!r.parent) { loose.push(r.c); continue; }
+      const k = r.parent.c; if (!by.has(k)) by.set(k, new Map());
+      const st = by.get(k); if (!st.has(r.parent.state)) st.set(r.parent.state, []); st.get(r.parent.state).push(r);
+    }
+    const blocks = [];
+    for (const [c, st] of [...by].sort((a, b) => a[0] - b[0])) {
+      // one state means "absent": the one that explains most dependent characters
+      const [absent, recs] = [...st].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))[0];
+      for (const [s, r] of st) if (s !== absent) for (const x of r) loose.push(x.c);
+      const deps = [];
+      for (const x of recs) {
+        let v = c, ok = true; while (v !== undefined) { if (v === x.c) { ok = false; break; } v = up.get(v); } // no character may control itself
+        if (ok) { deps.push(x.c); up.set(x.c, c); } else loose.push(x.c);
+      }
+      if (deps.length) blocks.push({ c, absent, deps: deps.sort((a, b) => a - b), agree: Math.min(...recs.map((x) => x.parent.agree)) });
+    }
+    return { blocks, loose: loose.sort((a, b) => a - b), withGaps: lint.withGaps };
+  }
+
   function parseMatrix(text) {
     if (/^\s*#nexus/i.test(text) || /begin\s+(data|characters)\s*;/i.test(text)) return parseNexus(text);
     if (/\bxread\b/i.test(text)) return parseTNT(text);
@@ -668,7 +693,7 @@
     };
   }
 
-  const api = { parseMatrix, parseNexus, parseTNT, summarise, lintInapplicable, charList };
+  const api = { parseMatrix, parseNexus, parseTNT, summarise, lintInapplicable, findHierarchy, charList };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.OCParser = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
