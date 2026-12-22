@@ -552,7 +552,7 @@ static double clip(int s, double cur, int tbr, int mode, int *moved) {
   if (mode == 0 || mode == SCAN) { if (nk > 1) sortCand(nk); }
   else if (mode == DRIFT) for (int i = nk - 1; i > 0; i--) { int j = ri(i + 1); Cand x = cand[i]; cand[i] = cand[j]; cand[j] = x; }
   if (EX && !fastMode && naStale) { exBase(t); naStale = 0; }
-  double best = lim; int got = 0;
+  double best = lim; int got = 0, hReady = 0;
   for (int i = 0; i < nk; i++) {
     if ((mode == 0 || mode == SCAN) && cand[i].lb >= best) break;
     copyTree(wT, cT); reroot(wT, s, cand[i].q); if (!whole) regraft(wT, p, s, cand[i].e);
@@ -571,7 +571,10 @@ static double clip(int s, double cur, int tbr, int mode, int *moved) {
         else if (planes) sc += planeCost(st, wp + q * NWP); else sc += maskCost(st, sw + q * 128);
       }
       for (int z = 0; z < nt; z++) { int g = gTouch[z]; sc += gW[g] * Fv(gCnt[g] + gTmp[g] - gMin[g]) - gE0[g]; gTmp[g] = 0; }
-      sc += (hb ? hsDelta : naDelta)(wT, s, p, whole ? -1 : P(t, p), cand[i].q);
+      if (hb) {
+        if (!hReady) { if (whole) hClip++; else hBegin(cT, sib, P(cT, sib)); hReady = 1; }
+        sc += hsMove(t, cT, s, cand[i].q, cand[i].e, whole, (mode == 0 || mode == SCAN ? best : lim) - sc);
+      } else sc += naDelta(wT, s, p, whole ? -1 : P(t, p), cand[i].q);
     }
     if (mode == KEEP) {
       if (sc < cur - tol) { copyTree(bestT, wT); *moved = 1; return sc; }
@@ -866,7 +869,6 @@ static void shapes(const int *t, u64 *h, int *z, u64 *sh) {
   int c = order(t, ROOT(t), preC);
   for (int i = c - 1; i >= 0; i--) { int v = preC[i]; if (v < n) { h[v] = zob[v]; z[v] = 1; sh[v] = 0; } else { int l = L(t, v), r = R(t, v); h[v] = h[l] ^ h[r]; z[v] = z[l] + z[r]; sh[v] = sh[l] + sh[r] + mix64(h[v]); } }
 }
-
 static int graft(const int *d, int v, Tree t) { /* copy clade v of tree d, using freed node numbers */
   if (v < n) return v;
   int a = graft(d, L(d, v), t), b = graft(d, R(d, v), t), id = idStk[--idN];
@@ -902,7 +904,7 @@ EXPORT(fuse) double fuseRun(void) {
 /* ---- one independent replicate ---- */
 static Tree repT;
 /* Ratchet and drift, in turn, from the current tree. Stops early once a tree of cost `target` or less is found. */
-/* Above 100 taxa each round works on many random regions in turn instead of the whole tree, like the
+/* Above 60 taxa each round works on several random regions in turn instead of the whole tree, like the
  * sectorial searches of Goloboff (1999), but with exact scores of the whole tree. A round of the
  * whole tree costs about n^2 to n^3, a region of fixed size nearly the same whatever the tree. */
 static int regSize = 0, regRounds = 0; /* 0 = whole tree */
@@ -1041,6 +1043,6 @@ EXPORT(init) void init(const int *hdr, const int *cols, const int *tips, const d
   chMult = NEWD(nChar + 1); multNow = NEWD(nc + 1);
   outRec = 3 + 2 * (n - 1);
   if (hb) { hO = NEWI(hb); hP = NEWI(hb); hCol = NEWI(hb); hNg = NEWI(hb); hCh = NEWD(hb); hTot = NEWD(hb); hW = NEWD(hb * 128); hMul = NEWD(hb); hGw = NEWD(hb * HG); hAll = NEWV(hb); hGm = NEWV(hb * HG); }
-  if (n > 100) { regSize = 100; regRounds = n / 8; } else regSize = 0;
+  if (n > 100) { regSize = 100; regRounds = n / 8; } else if (n > 60) { regSize = 60; regRounds = 5; } else regSize = 0;
   setWeights(0);
 }

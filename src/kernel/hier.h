@@ -4,22 +4,23 @@
  * absent; and with the structure present a short list of possibilities: cost hC if every dependent
  * character has a state in its set hS, plus its weight for each that does not. More than one is needed
  * where going through a stretch without the structure is cheaper for some states and not for others.
- * The same method as blockCost() in engine.js, which is checked against brute force. A block needs
- * only one pass towards the root, so a rearranged tree is scored by redoing the nodes on the paths
- * from the changed places to the root. */
+ * The same method as blockCost() in engine.js, which is checked against brute force.
+ *
+ * Nothing here depends on where the tree is rooted, so any branch can be summed up by the two parts of
+ * the tree on its sides. A rearrangement joins two such summaries: the clipped subtree seen from the
+ * branch it is turned to, and the rest of the tree seen from the branch it is joined to. They are
+ * worked out when first needed and kept for all rearrangements of the same clip. */
 #define HM 8  /* possibilities kept per node and block */
 #define HG 6  /* groups of dependent characters with equal weight */
 static int hb, hRow, *hO, *hP, *hCol, *hNg;     /* blocks; rows, planes, column of the controlling character, weight groups */
 static double *hCh, *hTot, *hW, *hMul, *hGw;    /* cost of a gain or loss, sum of weights, weights, multiplier, weights of groups */
 static V *hAll, *hGm;                           /* dependent characters of a block, and of a weight group */
-static double *hAbs, *hC, *hAn, *hCn;             /* per node and block, of T and of a rearranged tree (n) */
-static int *hN, *hNn; static V *hS, *hSn;
-static unsigned char *hD;                       /* per node and block: the new rows differ from the old */
+typedef struct { double *a, *c; int *k; V *s; } HR; /* a, c, k, s for every node and block */
+static HR hT, hX, hU, hG;                       /* below each node of T; at each branch; above it; below it once a subtree is clipped */
+static int *hUat, *hXat, *hGat, hClip;          /* the clip for which a row of hU, hX, hG was made */
 static double hOver;                            /* possibilities dropped for lack of room: the score may then be too high */
 
-typedef struct { const double *a, *c; const int *k; const V *s; } HB;
-static inline HB hOld(int v) { size_t i = (size_t)v * (size_t)hb; HB r = { hAbs + i, hC + i * HM, hN + i, hS + (size_t)v * (size_t)hRow * HM }; return r; }
-static inline HB hNew(int v) { size_t i = (size_t)v * (size_t)hb; HB r = { hAn + i, hCn + i * HM, hNn + i, hSn + (size_t)v * (size_t)hRow * HM }; return r; }
+static inline HR hRowOf(const HR *r, int v) { size_t i = (size_t)v * (size_t)hb; HR x = { r->a + i, r->c + i * HM, r->k + i, r->s + (size_t)v * (size_t)hRow * HM }; return x; }
 
 static inline double hCost(int b, V miss) {
   double c = 0; const V *g = hGm + b * HG; const double *w = hGw + b * HG;
@@ -53,23 +54,37 @@ static int hAdd(int b, double *c, V *s, int k, double cx, const V *sx) {
   c[i] = cx; for (int p = 0; p < np; p++) s[i * np + p] = sx[p];
   return k + 1;
 }
-/* block b of node v from its two branches; written to the "new" rows */
-static void hNode(int v, int b, HB x, HB y) {
-  size_t at = (size_t)v * (size_t)hb; double *oa = hAn + at, *oc = hCn + at * HM; int *ok = hNn + at; V *os = hSn + (size_t)v * (size_t)hRow * HM;
-  {
-    int np = hP[b], off = hO[b] * HM, kx = x.k[b], ky = y.k[b], k = 0; double ch = hCh[b];
-    const double *cx = x.c + b * HM, *cy = y.c + b * HM; const V *sx = x.s + off, *sy = y.s + off, all = hAll[b];
-    double gx = x.a[b] + ch, gy = y.a[b] + ch, px = (kx ? cx[0] : 1e300) + ch, py = (ky ? cy[0] : 1e300) + ch, *c = oc + b * HM; V *so = os + off, tmp[33];
-    double a = (x.a[b] < px ? x.a[b] : px) + (y.a[b] < py ? y.a[b] : py), top = a + ch;
+/* block b of a node from the two parts of the tree that its branches lead to */
+static void hNode(HR o, int b, HR x, HR y) {
+  double *oa = o.a, *oc = o.c; int *ok = o.k; V *os = o.s;
+  int kx = x.k[b], ky = y.k[b], k = 0; double ch = hCh[b], xa = x.a[b], ya = y.a[b];
+  if (!kx && !ky) { oa[b] = xa + ya; ok[b] = 0; return; } /* no taxon below has the structure */
+  int np = hP[b], off = hO[b] * HM;
+  const double *cx = x.c + b * HM, *cy = y.c + b * HM; const V *sx = x.s + off, *sy = y.s + off, all = hAll[b];
+  double gx = xa + ch, gy = ya + ch, px = (kx ? cx[0] : 1e300) + ch, py = (ky ? cy[0] : 1e300) + ch, *c = oc + b * HM; V *so = os + off;
+  double a = (xa < px ? xa : px) + (ya < py ? ya : py), top = a + ch;
+  int tx = kx && cx[0] + hTot[b] <= gx, ty = ky && cy[0] + hTot[b] <= gy; /* leading to a node without the structure is never better */
+  if (kx + !tx == 1 && ky + !ty == 1) { /* one possibility on each side, the usual case */
+    double cc = kx ? cx[0] : gx; cc += ky ? cy[0] : gy;
+    if (!kx) for (int p = 0; p < np; p++) so[p] = sy[p];
+    else if (!ky) for (int p = 0; p < np; p++) so[p] = sx[p];
+    else {
+      V an = ZERO; for (int p = 0; p < np; p++) an |= sx[p] & sy[p];
+      V no = all & ~an; if (any(no)) cc += hCost(b, no);
+      for (int p = 0; p < np; p++) so[p] = (sx[p] & sy[p]) | (no & (sx[p] | sy[p]));
+    }
+    c[0] = cc; k = cc < top;
+  } else {
+    V tmp[33];
     /* index kx (or ky): the branch leads to a node without the structure, at cost gx (gy), with no constraint on the states */
     for (int i = 0; i <= kx; i++) {
       double c1x = i < kx ? cx[i] : gx;
-      if (i < kx ? c1x >= gx : (kx && cx[0] + hTot[b] <= gx)) continue; /* covered */
+      if (i < kx ? c1x >= gx : tx) continue; /* covered */
       if (c1x >= top) continue;
       const V *s1 = i < kx ? sx + i * np : 0;
       for (int j = 0; j <= ky; j++) {
         double c2x = j < ky ? cy[j] : gy;
-        if (j < ky ? c2x >= gy : (ky && cy[0] + hTot[b] <= gy)) continue;
+        if (j < ky ? c2x >= gy : ty) continue;
         c2x += c1x; if (c2x >= top) continue; /* covered by the node itself being without the structure */
         const V *s2 = j < ky ? sy + j * np : 0;
         if (s1 && s2) {
@@ -81,47 +96,59 @@ static void hNode(int v, int b, HB x, HB y) {
         k = hAdd(b, c, so, k, c2x, tmp);
       }
     }
-    if (k && c[0] + ch < a) a = c[0] + ch;
-    oa[b] = a; ok[b] = k;
+  }
+  if (k && c[0] + ch < a) a = c[0] + ch;
+  oa[b] = a; ok[b] = k;
+}
+static void hAll4(HR o, HR x, HR y) { for (int b = 0; b < hb; b++) hNode(o, b, x, y); }
+/* least cost of block b on the whole tree, from the two parts on the sides of a branch */
+static double hJoin(int b, HR x, HR y) {
+  int kx = x.k[b], ky = y.k[b]; double ch = hCh[b], xa = x.a[b], ya = y.a[b];
+  if (!kx && !ky) return xa + ya;
+  int np = hP[b], off = hO[b] * HM; const double *cx = x.c + b * HM, *cy = y.c + b * HM; const V *sx = x.s + off, *sy = y.s + off;
+  double low = xa + ya, px = kx ? cx[0] : 1e300, py = ky ? cy[0] : 1e300;
+  if (px + ya + ch < low) low = px + ya + ch;
+  if (py + xa + ch < low) low = py + xa + ch;
+  for (int i = 0; i < kx; i++) for (int j = 0; j < ky; j++) {
+    double c = cx[i] + cy[j]; if (c >= low) break; /* in order of cost */
+    const V *s1 = sx + i * np, *s2 = sy + j * np; V an = ZERO; for (int p = 0; p < np; p++) an |= s1[p] & s2[p];
+    V no = hAll[b] & ~an; if (any(no)) c += hCost(b, no);
+    if (c < low) low = c;
+  }
+  return low;
+}
+static double hsBase(const int *t) { /* every node of T, seen from above */
+  int c = order(t, ROOT(t), preA), r = ROOT(t);
+  for (int i = c - 1; i >= 1; i--) { int v = preA[i]; if (v >= n) hAll4(hRowOf(&hT, v), hRowOf(&hT, L(t, v)), hRowOf(&hT, R(t, v))); }
+  double s = 0; HR x = hRowOf(&hT, L(t, r)), y = hRowOf(&hT, R(t, r)); for (int b = 0; b < hb; b++) s += hMul[b] * hJoin(b, x, y);
+  hClip++; return s;
+}
+/* ---- summaries for one clip: t = the tree without the clipped subtree s, joined up at sib (g above it) ---- */
+static HR hBelow(int v) { return hGat[v] == hClip ? hRowOf(&hG, v) : hRowOf(&hT, v); }
+static void hBegin(const int *t, int sib, int g) { /* the nodes above the clip have lost s */
+  int prev = sib, root = ROOT(t); hClip++;
+  for (int v = g; v >= 0 && v != root; v = P(t, v)) {
+    int o = L(t, v) == prev ? R(t, v) : L(t, v); HR w = hRowOf(&hG, v);
+    hAll4(w, hBelow(prev), hRowOf(&hT, o)); hGat[v] = hClip; prev = v;
   }
 }
-static inline int hDiffer(int v, int b) { /* the new rows of block b at node v differ from the old */
-  HB x = hOld(v), y = hNew(v); int k = x.k[b];
-  if (x.a[b] != y.a[b] || k != y.k[b]) return 1;
-  for (int i = 0; i < k; i++) if (x.c[b * HM + i] != y.c[b * HM + i]) return 1;
-  return k ? differ(x.s + hO[b] * HM, y.s + hO[b] * HM, k * hP[b]) : 0;
+static HR hAbove(const int *t, int v, int top) { /* the tree (or subtree hanging from top) seen from below v; top has no state of its own */
+  int p = P(t, v), sb = L(t, p) == v ? R(t, p) : L(t, p);
+  if (p == top) return hBelow(sb);
+  HR w = hRowOf(&hU, v);
+  if (hUat[v] != hClip) { HR y = hAbove(t, p, top); hAll4(w, hBelow(sb), y); hUat[v] = hClip; }
+  return w;
 }
-static inline double hLow(HB r, int b) { double x = r.a[b]; if (r.k[b] && r.c[b * HM] < x) x = r.c[b * HM]; return x * hMul[b]; }
-static double hSum; /* of the base tree */
-static double hsBase(const int *t) { /* every node of T; kept as the base for hsDelta */
-  int c = order(t, ROOT(t), preA); copyTree(bT, t);
-  for (int i = c - 1; i >= 0; i--) {
-    int v = preA[i]; if (v < n) continue;
-    for (int b = 0; b < hb; b++) hNode(v, b, hOld(L(t, v)), hOld(R(t, v)));
-    size_t at = (size_t)v * (size_t)hb, rw = (size_t)v * (size_t)hRow * HM;
-    memcpy(hAbs + at, hAn + at, sizeof(double) * (size_t)hb); memcpy(hC + at * HM, hCn + at * HM, sizeof(double) * (size_t)(hb * HM));
-    memcpy(hN + at, hNn + at, sizeof(int) * (size_t)hb); memcpy(hS + rw, hSn + rw, sizeof(V) * (size_t)(hRow * HM));
-  }
-  HB r = hOld(ROOT(t)); hSum = 0; for (int b = 0; b < hb; b++) hSum += hLow(r, b);
-  return hSum;
+static HR hBranch(const int *t, int v, int top) { /* the branch above v, as a node joining its two sides */
+  HR w = hRowOf(&hX, v);
+  if (hXat[v] != hClip) { hAll4(w, hBelow(v), hAbove(t, v, top)); hXat[v] = hClip; }
+  return w;
 }
-static double hsDelta(const int *t, int s, int p, int g, int q) { /* arguments as for naDelta */
-  int root = ROOT(t), k = chain(t, s, p, g, q);
-  for (int i = 0; i < k; i++) {
-    int v = chn[i], l = L(t, v), r = R(t, v), all = sd[v], some = 0;
-    unsigned char *dv = hD + (size_t)v * (size_t)hb; const unsigned char *dl = hD + (size_t)l * (size_t)hb, *dr = hD + (size_t)r * (size_t)hb;
-    if (!(all | c1[l] | c1[r])) continue;
-    HB lo = hOld(l), ln = hNew(l), ro = hOld(r), rn = hNew(r);
-    for (int b = 0; b < hb; b++) {
-      int x = c1[l] && dl[b], y = c1[r] && dr[b];
-      if (all | x | y) { hNode(v, b, x ? ln : lo, y ? rn : ro); x = hDiffer(v, b); dv[b] = (unsigned char)x; some |= x; } else dv[b] = 0;
-    }
-    c1[v] = (unsigned char)some;
-  }
-  double tot = hSum;
-  if (c1[root]) { HB o = hOld(root), w = hNew(root); const unsigned char *d = hD + (size_t)root * (size_t)hb; for (int b = 0; b < hb; b++) if (d[b]) tot += hLow(w, b) - hLow(o, b); }
-  for (int i = 0; i < k; i++) c1[chn[i]] = sd[chn[i]] = 0;
-  return tot;
+/* cost with subtree s turned to the branch above q and joined to the branch above e; stops above lim */
+static double hsMove(const int *t0, const int *t, int s, int q, int e, int whole, double lim) {
+  HR x = q == s ? hRowOf(&hT, s) : hBranch(t0, q, s), y = whole ? hRowOf(&hT, 0) : hBranch(t, e, ROOT(t));
+  double c = 0; for (int b = 0; b < hb && c <= lim; b++) c += hMul[b] * hJoin(b, x, y);
+  return c;
 }
 static void setWeights(const double *mult);
 /* After init. hdr: per block its planes, the column of the controlling character, the number of dependent
@@ -130,7 +157,9 @@ static void setWeights(const double *mult);
 EXPORT(setBlocks) void setBlocks(const int *hdr, const double *cost, const int *tip) {
   hRow = 0; for (int b = 0; b < hb; b++) { hP[b] = hdr[3 * b]; hCol[b] = hdr[3 * b + 1]; hO[b] = hRow; hRow += hP[b]; }
   size_t k = (size_t)m * (size_t)hb, r = (size_t)m * (size_t)hRow * HM;
-  hAbs = NEWD(k); hAn = NEWD(k); hC = NEWD(k * HM); hCn = NEWD(k * HM); hN = NEWI(k); hNn = NEWI(k); hS = NEWV(r); hSn = NEWV(r); hD = (unsigned char *)NEWI(k / 4 + 1);
+  HR *all[4] = { &hT, &hX, &hU, &hG };
+  for (int i = 0; i < 4; i++) { all[i]->a = NEWD(k); all[i]->c = NEWD(k * HM); all[i]->k = NEWI(k); all[i]->s = NEWV(r); }
+  hUat = NEWI(m); hXat = NEWI(m); hGat = NEWI(m);
   for (int b = 0; b < hb; b++) {
     int nd = hdr[3 * b + 2]; hCh[b] = cost[b * 129];
     for (int j = 0; j < nd; j++) {
@@ -141,8 +170,8 @@ EXPORT(setBlocks) void setBlocks(const int *hdr, const double *cost, const int *
     }
     for (int t = 0; t < n; t++) {
       int f = *tip++; size_t at = (size_t)t * (size_t)hb + (size_t)b;
-      hAbs[at] = f & 1 ? 0 : 1e300; hN[at] = f & 2 ? 1 : 0;
-      V *o = hS + (size_t)t * (size_t)hRow * HM + hO[b] * HM;
+      hT.a[at] = f & 1 ? 0 : 1e300; hT.k[at] = f & 2 ? 1 : 0;
+      V *o = hT.s + (size_t)t * (size_t)hRow * HM + hO[b] * HM;
       for (int j = 0; j < nd; j++) { int x = *tip++; for (int p = 0; p < hP[b]; p++) if (!x || x >> p & 1) o[p][j >> 6] |= 1ULL << (j & 63); }
     }
   }

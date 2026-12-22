@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const P = require('../src/parser.js'), E = require('../src/engine.js'), K = require('../src/kernel.js');
 const { run } = require('./driver.js');
 const D = process.env.DATASETS, GAP = process.env.GAP || 'inapplicable', LIMIT = +(process.env.LIMIT || 900);
-const STANDARD = { hits: 10, mix: 300, minReps: 100, maxReps: 5000, ratchetIter: 20, maxTrees: 25000, collapse: true };
+const STANDARD = { hits: 50, mix: 1000, minReps: 100, maxReps: 5000, ratchetIter: 20, maxTrees: 25000, collapse: true };
 function strictClades(data, trees) {
   let s = null;
   for (const c of K.collapseAll(data, trees)) { const has = new Set(c.keys); s = s ? s.filter((k) => has.has(k)) : [...has]; }
