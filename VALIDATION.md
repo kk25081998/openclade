@@ -49,7 +49,7 @@ Cells coded as "a state or a gap", such as `{0-}`, are read as unknown (`?`) unl
 | Fixes from the independent review | One check for each defect the review found, each against a hand-worked answer or all trees enumerated: "state or gap" cells, MATCHCHAR, lower-case MISSING/GAP symbols, TNT `piwe` before the matrix, ordered distance with unused states, gap changes as synapomorphies, implied-weights ties, NEXUS TRANSLATE with quoted names, Bremer values and bootstrap replicates under a "must not" constraint (7 taxa, all 945 trees), searches cut by the time limit, support values after re-rooting (`test/review_fixes.js`) | 25/25 |
 | Published result | Vinther et al. (2008) machaeridian matrix | length 79 (52 MPTs), matching the TreeSearch documentation |
 | Same result on any number of workers | Six analyses (equal weights; implied weights; a constraint with ordered characters; collapsing; a matrix whose best length is found by few replicates; a search that reaches the limit on trees) on 1, 2 and 3 real worker threads: best score, replicates and mixing rounds used, tree set and its order, and for four of them bootstrap frequencies and Bremer values. Every tree re-scored by the JavaScript engine (`test/determinism.js`) | 143/143 |
-| Shortcut used when collecting equally short trees | A rearrangement is skipped when its screening score is more than 4 average steps above the current tree's. The equally short neighbours of 663 shortest trees of all 31 matrices were collected with and without the shortcut (`test/collect_slack.js`) | none of 9,771 missed; largest difference seen 3 steps with equal weights, 0.11 with implied weights |
+| Shortcut used when collecting equally short trees | A rearrangement is skipped when its screening score is more than 4 average steps above the current tree's. The equally short neighbours of 672 shortest trees of all 31 matrices were collected with and without the shortcut (`test/collect_slack.js`) | none of 9,860 missed; largest difference seen 3 steps with equal weights, 0.11 with implied weights |
 | Parallel pipeline | Real worker threads: result, tree count, merged bootstrap, stopping by hand, the time limit, the limit on trees, the rule that ends the search | 17/17 |
 | Tree files, outgroups, collapsing, coding check | Newick, NEXUS (with TRANSLATE) and TNT tree files; re-rooting on several outgroup taxa; ordered characters with gaps by hand; collapsing on real trees; the coding check on a matrix with planted errors (`test/features.js`) | 34/34 |
 | Web page | End-to-end tests of the built page in jsdom: the original 68 checks (load, run, map, consensus, exports, re-score exported tree, error handling, stop, gap comparison) and 78 for the newer features, including a taxon or matrix name with a line break (the R script must stay free of code from the file), malformed analysis files, re-scoring exported trees under implied weights and constraints, the PDF's cross-reference table, and opening a saved analysis and reproducing it on a different number of cores | 68/68; 78/78 |
@@ -67,20 +67,21 @@ Run on 21 and 22 December 2026 with TNT 1.6 (64-bit Linux), on all 31 matrices w
 |---|---|---|---|
 | Same best length as TNT | 31 of 31 | 31 of 31 | **31 of 31** |
 | Strict consensus identical to TNT's, clade for clade | 24 of 31 | 25 of 31 | **31 of 31** |
-| Every one of TNT's trees found | not compared | not compared | **28 of 31** |
-| OpenClade search time, median and longest | – | 43 s and 530 s (one core) | 4 s and 58 s (two cores) |
+| Every one of TNT's trees found | not compared | not compared | **29 of 31** |
+| OpenClade search time, median and longest | – | 43 s and 530 s (one core) | 6 s and 45 s (two cores) |
 
-On the other three matrices each program found some trees the other did not, without effect on the strict consensus:
+On four matrices the two sets of trees are not the same, without effect on the strict consensus:
 
 | Matrix | TNT | OpenClade | Found by both |
 |---|---|---|---|
-| Aguado2009 | 10,054 | 9,844 | 9,764 |
-| Dikow2009 | 302 | 342 | 296 |
-| Eklund2004 | 3,060 | 3,015 | 2,970 |
+| Aguado2009 | 10,054 | 10,166 | 10,042 |
+| Dikow2009 | 302 | 346 | 302 |
+| Eklund2004 | 3,060 | 3,045 | 3,000 |
+| Wortley2006 | 356 | 357 | 356 |
 
-The JavaScript engine gives every one of OpenClade's trees on these three matrices the best length, so the ones TNT did not return are real.
+The JavaScript engine gives every one of OpenClade's trees on these matrices the best length, so the ones TNT did not return are real.
 
-TNT's runs took up to 38 s (1000 random additions) and up to 52 s (driven search) per matrix, on one core. The searches do different amounts of work, so this is not a race. It does show that on matrices of this size the two are now of the same order. TNT is built for much larger data sets, and nothing here tests those.
+TNT's runs took up to 38 s (1000 random additions) and up to 52 s (driven search) per matrix, on one core. The searches do different amounts of work, so this is not a race. It does show that on matrices of this size the two are now of the same order. TNT is built for much larger data sets; see "Large matrices" below.
 
 **What was wrong before 0.3.0.** On 6 of the 31 matrices version 0.2.1 found only some of the equally short trees, so its strict consensus had up to 15 clades too many. Equally short trees often lie in separate islands, and some islands are reached by very few replicates; the search stopped once the best length had been found 10 times, whether or not new trees were still turning up. See "Finding every island" below.
 
@@ -88,54 +89,56 @@ TNT was made available with the sponsorship of the Willi Hennig Society. Golobof
 
 ## Full-size benchmark
 
-Each matrix was analysed twice (seeds 1 and 2) with the app's **Standard** effort under the inapplicable treatment, with one tree kept per collapsed tree, on 2 cores (`npm run benchmark`; full output in `test/convergence_v0.3.jsonl`).
+Each matrix was analysed three times (seeds 1, 2 and 3) with the app's **Standard** effort under the inapplicable treatment, with one tree kept per collapsed tree, on 2 cores (`npm run benchmark -- 1,2,3`; full output in `test/convergence_v0.3.jsonl`). Other tests ran on the same machine for part of the time, so the seconds are a little high.
 
-| Summary | v0.2.0 | v0.3.0 |
+| Summary | v0.2.0 (two seeds) | v0.3.0 (three seeds) |
 |---|---|---|
-| Matrices where both seeds agree on the best length | 31/31 (one of them wrong, see below) | 31/31 |
-| Matrices where both seeds agree on the strict consensus | not measured | 31/31 |
-| Matrices finished within 30 s (slower seed) | 21 (one core) | 25 (two cores) |
-| Longest search | 600 s, the limit | 126 s |
+| Matrices where all seeds agree on the best length | 31/31 (one of them wrong, see below) | 31/31 |
+| Matrices where all seeds agree on the strict consensus | not measured | 31/31 |
+| Matrices finished within 30 s (slowest seed) | 21 (one core) | 21 (two cores) |
+| Longest search | 600 s, the limit | 190 s |
 
-Implied weights (k = 12) were run on 10 of the harder matrices only (Wortley2006, Sun2018, Capa2011, Conrad2008, Aguado2009, Geisler2001, Dikow2009, Zhu2013, Giles2015, Zanol2014): both seeds agree on the best fit and on the strict consensus of all 10. These searches are slower, up to 428 s on 2 cores.
+Implied weights (k = 12): the run with the final stopping rule is still in progress.
 
 Standard effort did much less in 0.2.0: 10 to 50 replicates of 10 rounds, against 100 or more of 20 rounds, plus the mixing, in 0.3.0.
 
-| Matrix | Taxa | Best length | Replicates of 100 that found it (seed 1 / 2) | Shortest trees (1 / 2) | Clades in strict consensus (1 / 2) | Seconds (1 / 2) |
-|---|---|---|---|---|---|---|
-| Agnarsson2004 | 62 | 778 | 100 / 100 | 4 / 4 | 56 / 56 | 10 / 10 |
-| Aguado2009 | 76 | 578 | 13 / 23 | 4,511 / 4,447 | 25 / 25 | 126 / 26 |
-| Aria2015 | 35 | 143 | 88 / 84 | 711 / 720 | 12 / 12 | 2 / 3 |
-| Asher2005 | 23 | 345 | 100 / 100 | 25 / 25 | 11 / 11 | 1 / 1 |
-| Capa2011 | 67 | 385 | 100 / 100 | 192 / 192 | 42 / 42 | 12 / 12 |
-| Conrad2008 | 64 | 1761 | 53 / 62 | 885 / 867 | 28 / 28 | 21 / 19 |
-| DeAssis2011 | 33 | 64 | 100 / 100 | 12 / 12 | 24 / 24 | 1 / 1 |
-| Dikow2009 | 88 | 1611 | 39 / 44 | 198 / 194 | 64 / 64 | 40 / 29 |
-| Eklund2004 | 54 | 440 | 79 / 80 | 765 / 795 | 24 / 24 | 4 / 4 |
-| Geisler2001 | 68 | 1295 | 30 / 41 | 128 / 128 | 53 / 53 | 10 / 10 |
-| Giles2015 | 78 | 710 | 97 / 99 | 4,560 / 4,704 | 41 / 41 | 65 / 72 |
-| Griswold1999 | 43 | 407 | 84 / 83 | 10 / 10 | 30 / 30 | 6 / 6 |
-| Liljeblad2008 | 68 | 2868 | 34 / 32 | 4 / 4 | 38 / 38 | 22 / 22 |
-| Loconte1991 | 56 | 539 | 100 / 100 | 6 / 6 | 50 / 50 | 5 / 4 |
-| Longrich2010 | 20 | 131 | 100 / 100 | 6 / 6 | 11 / 11 | 0 / 0 |
-| OLeary1999 | 40 | 508 | 100 / 100 | 30 / 30 | 21 / 21 | 2 / 2 |
-| OMeara2014 | 63 | 1215 | 99 / 98 | 30 / 30 | 52 / 52 | 12 / 12 |
-| Rougier2012 | 58 | 1149 | 99 / 95 | 90 / 90 | 47 / 47 | 7 / 7 |
-| Rousset2004 | 34 | 259 | 92 / 95 | 38 / 38 | 17 / 17 | 3 / 2 |
-| Sano2011 | 36 | 223 | 53 / 57 | 12 / 12 | 26 / 26 | 4 / 4 |
-| Sansom2010 | 23 | 189 | 100 / 100 | 46 / 46 | 8 / 8 | 1 / 1 |
-| Schulze2007 | 52 | 164 | 93 / 97 | 8,397 / 8,412 | 13 / 13 | 40 / 37 |
-| Shultz2007 | 59 | 434 | 100 / 100 | 48 / 48 | 39 / 39 | 7 / 7 |
-| Sun2018 | 54 | 628 | 50 / 46 | 16 / 16 | 43 / 43 | 16 / 17 |
-| Vinther2008 | 23 | 79 | 100 / 100 | 5 / 5 | 14 / 14 | 1 / 1 |
-| Wetterer2000 | 63 | 559 | 60 / 67 | 123 / 123 | 47 / 47 | 10 / 10 |
-| Wills2012 | 55 | 273 | 85 / 94 | 18,008 / 18,616 | 17 / 17 | 22 / 25 |
-| Wilson2003 | 61 | 879 | 99 / 99 | 66 / 84 | 42 / 42 | 14 / 13 |
-| Wortley2006 | 37 | 482 | 10 / 12 | 6 / 6 | 17 / 17 | 4 / 4 |
-| Zanol2014 | 74 | 1311 | 15 / 19 | 220 / 203 | 28 / 28 | 76 / 74 |
-| Zhu2013 | 75 | 638 | 40 / 49 | 8,328 / 8,498 | 26 / 26 | 56 / 111 |
+Each cell gives seeds 1 / 2 / 3.
 
-On 11 matrices the two seeds found slightly different numbers of shortest trees, so at least one set is incomplete; the strict consensus was the same all the same. Two seeds that agree are good evidence, not proof.
+| Matrix | Taxa | Best length | Replicates that found it | Replicates run | Shortest trees | Clades in strict consensus | Seconds |
+|---|---|---|---|---|---|---|---|
+| Agnarsson2004 | 62 | 778 | 100 / 100 / 100 | 100 / 100 / 100 | 4 / 4 / 4 | 56 / 56 / 56 | 8 / 8 / 12 |
+| Aguado2009 | 76 | 578 | 50 / 50 / 50 | 286 / 312 / 341 | 4,599 / 4,591 / 4,599 | 24 / 24 / 24 | 140 / 190 / 140 |
+| Aria2015 | 35 | 143 | 84 / 82 / 92 | 100 / 100 / 100 | 720 / 720 / 720 | 12 / 12 / 12 | 12 / 8 / 7 |
+| Asher2005 | 23 | 345 | 100 / 100 / 100 | 100 / 100 / 100 | 25 / 25 / 25 | 11 / 11 / 11 | 1 / 1 / 1 |
+| Capa2011 | 67 | 385 | 100 / 100 / 100 | 100 / 100 / 100 | 192 / 192 / 192 | 42 / 42 / 42 | 14 / 10 / 12 |
+| Conrad2008 | 64 | 1761 | 50 / 53 / 54 | 116 / 100 / 100 | 885 / 885 / 885 | 28 / 28 / 28 | 67 / 83 / 34 |
+| DeAssis2011 | 33 | 64 | 100 / 100 / 100 | 100 / 100 / 100 | 12 / 12 / 12 | 24 / 24 / 24 | 1 / 1 / 1 |
+| Dikow2009 | 88 | 1611 | 50 / 50 / 50 | 150 / 136 / 126 | 198 / 198 / 194 | 64 / 64 / 64 | 66 / 75 / 65 |
+| Eklund2004 | 54 | 440 | 78 / 81 / 84 | 100 / 100 / 100 | 795 / 795 / 795 | 24 / 24 / 24 | 16 / 15 / 23 |
+| Geisler2001 | 68 | 1295 | 52 / 50 / 50 | 100 / 107 / 103 | 128 / 128 / 128 | 53 / 53 / 53 | 40 / 44 / 42 |
+| Giles2015 | 78 | 710 | 99 / 99 / 99 | 100 / 100 / 100 | 4,704 / 4,704 / 4,560 | 41 / 41 / 41 | 79 / 89 / 79 |
+| Griswold1999 | 43 | 407 | 86 / 84 / 88 | 100 / 100 / 100 | 10 / 10 / 10 | 30 / 30 / 30 | 15 / 15 / 12 |
+| Liljeblad2008 | 68 | 2868 | 50 / 50 / 50 | 192 / 223 / 217 | 4 / 4 / 4 | 38 / 38 / 38 | 40 / 43 / 53 |
+| Loconte1991 | 56 | 539 | 100 / 100 / 99 | 100 / 100 / 100 | 6 / 6 / 6 | 50 / 50 / 50 | 4 / 4 / 4 |
+| Longrich2010 | 20 | 131 | 100 / 100 / 100 | 100 / 100 / 100 | 6 / 6 / 6 | 11 / 11 / 11 | 0 / 0 / 0 |
+| OLeary1999 | 40 | 508 | 100 / 100 / 100 | 100 / 100 / 100 | 30 / 30 / 30 | 21 / 21 / 21 | 2 / 2 / 3 |
+| OMeara2014 | 63 | 1215 | 100 / 99 / 99 | 100 / 100 / 100 | 30 / 30 / 30 | 52 / 52 / 52 | 14 / 16 / 14 |
+| Rougier2012 | 58 | 1149 | 99 / 96 / 100 | 100 / 100 / 100 | 90 / 90 / 90 | 47 / 47 / 47 | 8 / 13 / 15 |
+| Rousset2004 | 34 | 259 | 90 / 92 / 92 | 100 / 100 / 100 | 38 / 38 / 38 | 17 / 17 / 17 | 4 / 3 / 3 |
+| Sano2011 | 36 | 223 | 65 / 50 / 50 | 100 / 101 / 112 | 12 / 12 / 12 | 26 / 26 / 26 | 7 / 12 / 12 |
+| Sansom2010 | 23 | 189 | 100 / 100 / 100 | 100 / 100 / 100 | 46 / 46 / 46 | 8 / 8 / 8 | 1 / 1 / 1 |
+| Schulze2007 | 52 | 164 | 89 / 95 / 90 | 100 / 100 / 100 | 8,412 / 8,412 / 8,412 | 13 / 13 / 13 | 46 / 74 / 67 |
+| Shultz2007 | 59 | 434 | 100 / 100 / 100 | 100 / 100 / 100 | 48 / 48 / 48 | 39 / 39 / 39 | 11 / 12 / 11 |
+| Sun2018 | 54 | 628 | 51 / 53 / 50 | 100 / 100 / 124 | 16 / 16 / 16 | 43 / 43 / 43 | 21 / 22 / 23 |
+| Vinther2008 | 23 | 79 | 100 / 100 / 100 | 100 / 100 / 100 | 5 / 5 / 5 | 14 / 14 / 14 | 1 / 1 / 1 |
+| Wetterer2000 | 63 | 559 | 94 / 90 / 91 | 100 / 100 / 100 | 123 / 123 / 123 | 47 / 47 / 47 | 14 / 18 / 14 |
+| Wills2012 | 55 | 273 | 85 / 92 / 82 | 100 / 100 / 100 | 18,584 / 18,584 / 18,008 | 17 / 17 / 17 | 35 / 38 / 29 |
+| Wilson2003 | 61 | 879 | 100 / 100 / 100 | 100 / 100 / 100 | 66 / 66 / 84 | 42 / 42 / 42 | 10 / 12 / 14 |
+| Wortley2006 | 37 | 482 | 50 / 50 / 50 | 354 / 430 / 460 | 6 / 6 / 6 | 17 / 17 / 17 | 15 / 16 / 16 |
+| Zanol2014 | 74 | 1311 | 50 / 50 / 50 | 261 / 279 / 227 | 210 / 219 / 234 | 28 / 28 / 28 | 133 / 112 / 74 |
+| Zhu2013 | 75 | 638 | 69 / 60 / 63 | 100 / 100 / 100 | 8,432 / 8,462 / 8,478 | 26 / 26 / 26 | 72 / 58 / 96 |
+
+On 7 matrices the seeds found slightly different numbers of shortest trees, so at least one set is incomplete; the strict consensus was the same all the same. Seeds that agree are good evidence, not proof, as the next two sections show.
 
 ### Aguado2009: two seeds that agreed on a wrong length
 
@@ -145,9 +148,9 @@ The old rule asked for 5 replicates with the best length, out of at least 10. On
 
 ### Finding every island
 
-With the first version of the new stopping rule (stop when the latest 10 hits bring no new tree), both seeds reached the same length on Zanol2014, and both searches reported that they had settled. One strict consensus had 41 clades and the other 29. The shortest trees of this matrix lie in at least 12 islands; of 48 replicates that reached the best length, 45 landed in four of them, and three islands were hit once each.
+Equally short trees often lie in separate groups (islands) that branch swapping cannot cross. If an island is missed, the strict consensus shows clades it should not. The stopping rule for 0.3.0 was rewritten twice because of this, both times because two seeds that had each reported a settled search gave different answers. Neither build was released.
 
-Three remedies were tried, starting from the search that gave 41 clades:
+**First rule: stop when the latest 10 hits bring no new tree.** Both seeds reached the same length on Zanol2014, but one strict consensus had 41 clades and the other 29. Its shortest trees lie in at least 12 islands; of 48 replicates that reached the best length, 45 landed in four of them, and three islands were hit once each. Three remedies were tried, starting from the search that gave 41 clades:
 
 | Remedy | Result |
 |---|---|
@@ -155,7 +158,13 @@ Three remedies were tried, starting from the search that gave 41 clades:
 | For each clade of the consensus, search for an equally short tree without it (converse constraint) | 41 to 34 clades in 56 s; 6 of the 13 clades that should go were missed |
 | **Mixing rounds**: fuse trees of random replicates, near misses included, then search briefly | 41 to 29 clades in 7 s; 28 with more rounds |
 
-The mixing works because most replicates on this matrix (120 of 145) miss the best length, usually by 1 to 3 steps, and those near misses hold parts that the rare islands are made of. The search now ends with mixing rounds, until at least 300 of them (Standard), and at least half of all, have brought no new tree. Both seeds give the same 28 clades on Zanol2014.
+The mixing works because most replicates on this matrix miss the best length, usually by 1 to 3 steps, and those near misses hold parts that the rare islands are made of.
+
+**Second rule: 10 hits, then 300 mixing rounds without a new tree.** Two seeds agreed on all 31 matrices, which looked like enough. When the search was later made faster, and so took different paths, seeds disagreed on Liljeblad2008 (38 and 59 clades) and Zanol2014 (28 and 29). On Aguado2009 both seeds had agreed on 25 clades, and a longer search showed that one of the 25 is not in every shortest tree.
+
+The reason is arithmetic. An island that takes 5% of the successful replicates is missed 60% of the time with 10 hits and 21% of the time with 30. With 50 hits it is missed 8% of the time, and mixing then has something to work from.
+
+**The rule in 0.3.0** (Standard effort) asks for 50 hits, then 1,000 mixing rounds, and at least half of all rounds, without a new tree. The mixing also has a second kind of move: take 10 to 80% of the taxa off one of the shortest trees, put them back in a random order, and search briefly. It needs no second tree that already holds the missing part, as fusing does. With this rule five seeds agreed on Liljeblad2008 (38 clades) and three on each of the 31 matrices.
 
 ## Speed work
 
@@ -170,9 +179,27 @@ Profiling of v0.1.1 showed 97–98% of search time was spent rescoring character
 | Random sectorial search (implemented, exact, off by default) | Improved SPR-optimal trees in 9 of 16 trials, but did not raise the share of replicates reaching the best length on Dikow2009 or Conrad2008, and cost about 15% more time. May pay off above 100 taxa; `sectors` option of `replicate()`. |
 | WebAssembly kernel (measured for 0.2.0, not shipped then) | A C version of the full inapplicable pass was 2.5× faster than the same pass in JavaScript, but slower than the incremental JavaScript scorer (106 vs 72 µs per tree on Zanol2014). See `experiments/wasm-kernel`. |
 | **Bit-parallel, incremental kernel (0.3.0)** | One bit per character, with one row of bits per state, so one instruction handles 128 characters, for Fitch and for all four passes of the inapplicable algorithm; and only the nodes a rearrangement touches are recomputed. One replicate with the settings of 0.2, early version of the kernel vs 0.2.1 on the same machine: Dikow2009 5.6 s → 0.23 s; Geisler2001 2.6 s → 0.09 s; Giles2015 46 s → 3.8 s; Zanol2014 104 s → 7.5 s. |
-| **Skipping unlikely rearrangements (0.3.0)** | Inside a replicate, a rearrangement whose lower bound is more than 2 average steps above the current length is not scored. The last climb of every replicate skips nothing, so each result is a true TBR optimum. A full replicate on Zanol2014, with 20 ratchet and drift rounds, takes about 0.7 s on one core. |
+| **Skipping unlikely rearrangements (0.3.0)** | Inside a replicate, a rearrangement whose lower bound is more than 2 average steps above the current length is not scored (4 in the last climb). In 9,753 replicates with equal weights, going from 2 to 4 in the last climb found a shorter tree in 46, and skipping nothing instead of 4 found one in another 12; with implied weights (about 11,400 replicates) 4 missed nothing. So one more climb that skips nothing is run on the best tree before a search ends, and the reported trees are true TBR optima. |
+| **Recomputing only the path to a change (0.3.0)** | The inapplicable algorithm's passes now visit only the nodes near a rearrangement and stop where nothing changes. On a simulated matrix of 300 taxa and 500 characters, half of them with gaps, the drifting stage of a replicate went from 31 s to 0.8 s. The new and old ways of scoring gave the same result for all 261,462 candidates compared. |
+| **Searching one region of a large tree at a time (0.3.0)** | Above 60 taxa, a random connected region of the tree (60 branches, or 100 above 100 taxa) is perturbed and searched while the rest stays fixed; then the whole tree is searched again. About 30% more replicates per minute reach the best length on matrices of 64 to 88 taxa. |
+| **Screening under implied weights (0.3.0)** | The cost of one more step in each character is rounded down to 8 bits, so rearrangements can be screened 128 characters at a time as with equal weights. The exact fit is still computed for every rearrangement that passes. |
 
 Earlier: incremental re-evaluation (only cells whose inputs changed, journalled and rolled back) cut a hill-climb roughly in half in v0.1.0. A different screening bound, NA(tree) ≥ NA(part A) + NA(part B), was evaluated then and rejected: it fails in 2.8% of cases.
+
+## Large matrices
+
+The 31 benchmark matrices have at most 88 taxa. Larger ones were tested separately, on 2 cores with Standard effort.
+
+| Matrix | Result |
+|---|---|
+| Simulated, 150 taxa × 300 characters, a quarter of them with gaps | finished in 74 s; all 100 replicates found the best length |
+| Simulated, 200 taxa × 400 characters, half with gaps | 116 s; all 75 replicates |
+| Simulated, 300 taxa × 500 characters, half with gaps | 194 s; all 50 replicates. An earlier build of this version needed 175 s for one replicate |
+| Zilla, 500 taxa of real DNA data, the usual test case for large parsimony searches (an example file of TNT) | 16,218 steps, the best length published; 29 of 31 replicates found it, at about 9 s per replicate on one core. A full Standard search had not finished after 9 minutes: the many equally short trees take longer to settle than the length |
+
+The simulated matrices were made on a known tree and are easier than most real ones, so they show the speed, not how hard a search can get. Real matrices of 150 or more taxa with many gaps have not been tested.
+
+`test/large.js` runs whole searches on simulated matrices above 100 taxa, where the tree is searched region by region (46 checks): the score of every returned tree against the JavaScript engine, a length no longer than that of the tree the data were made on, the same result on 1 and 2 workers and in both builds of the kernel, and constraints respected.
 
 ## Bugs found and fixed by these tests
 
@@ -186,4 +213,5 @@ Earlier: incremental re-evaluation (only cells whose inputs changed, journalled 
 8. An independent review of this version, by a reviewer that had not seen the work, found the defects listed under "Found by an independent review" in `CHANGELOG.md`: among them, Bremer support and bootstrap ignored "must not" constraints, an exported R script could run text from a hostile file, and searches cut by the time limit were counted as complete. Writing the regression test for the first of these found one more: with two or more "must not" constraints, a starting tree could keep a forbidden clade, because breaking one clade could re-create another; the search could then report a tree that broke the constraint.
 9. Version 0.2.1 kept one resolved tree per collapsed tree, but made the exported consensus trees, the robustness comparison and the list of clades given Bremer values from the resolved trees, so they could show clades with no support (found while connecting the new kernel to the page; fixed in 0.3.0).
 10. The stopping rule of 0.2 could stop at a length one step too long with two different seeds (Aguado2009; found by the new search, see above).
-11. The first stopping rule written for 0.3.0 could report a settled search while missing islands of equally short trees (Zanol2014; found by comparing the strict consensus of two seeds, which the earlier benchmark did not do).
+11. Two stopping rules written for 0.3.0 could report a settled search while missing islands of equally short trees (Zanol2014, then Liljeblad2008 and Aguado2009; found by comparing the strict consensus of different seeds, which the earlier benchmark did not do). Neither was released; see "Finding every island".
+12. A TNT file with no `;` after its matrix failed to load, and `ccode` settings after such a matrix were ignored (found by loading the example files that come with TNT).

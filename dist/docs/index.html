@@ -238,7 +238,7 @@ pre code { background: none; padding: 0; }
       <h3 id="before-publishing"><a class="self" href="#before-publishing">Before you publish</a></h3>
       <ul>
         <li>Run a <span class="ui">Thorough</span> search, and raise the time limit if the result says the limit was reached.</li>
-        <li>Check <span class="ui">Found in replicates</span>: the best length should have been found in at least the number of replicates asked for (30 for Thorough). Then run again with a different random seed; both runs should find the same length.</li>
+        <li>Check <span class="ui">Found in replicates</span>: the best length should have been found in at least the number of replicates asked for (200 for Thorough). Then run again with a different random seed; both runs should find the same length and the same strict consensus.</li>
         <li>Check that ordered, weighted and excluded characters are set as in your study (<a href="#characters-settings">Character settings</a>).</li>
         <li>Raise <span class="ui">Trees to keep</span> until the number of shortest trees found is below the limit, so the strict consensus includes every tree.</li>
         <li>Use 1000 bootstrap or jackknife replicates.</li>
@@ -422,18 +422,19 @@ pre code { background: none; padding: 0; }
       <p>The search has two stages, and each has its own test for when to stop.</p>
       <ol>
         <li><strong>Find the shortest length.</strong> Replicates are added until the best length has been found in a set number of them, on the reasoning that a length reached again and again from different starting points is probably the shortest.</li>
-        <li><strong>Find all the trees of that length.</strong> Every equally short tree that TBR can reach from the best trees is collected. But equally short trees often lie in separate groups (<em>islands</em>), and some groups are reached by only one replicate in a hundred. If one is missed, the strict consensus shows clades it should not. So the search takes trees from random replicates, including those that just missed the best length, combines parts of them (tree fusing, Goloboff 1999), and searches briefly from the result. It repeats this until a long run of attempts, and at least half of all attempts, has brought no new tree.</li>
+        <li><strong>Find all the trees of that length.</strong> Every equally short tree that TBR can reach from the best trees is collected. But equally short trees often lie in separate groups (<em>islands</em>), and some groups are reached by only one replicate in a hundred. If one is missed, the strict consensus shows clades it should not. So the search takes trees from random replicates, including those that just missed the best length, combines parts of them (tree fusing, Goloboff 1999), and searches briefly from the result. In other attempts it takes some of the taxa off one of the shortest trees and puts them back in a random order. It repeats this until a long run of attempts, and at least half of all attempts, has brought no new tree.</li>
       </ol>
       <h3 id="effort"><a class="self" href="#effort">Search effort</a></h3>
       <div class="tablewrap"><table>
         <thead><tr><th>Setting</th><th class="n">Stops when the best length has been found in</th><th class="n">Replicates run</th><th class="n">Ratchet and drift rounds each</th><th class="n">Attempts in a row without a new tree</th><th>Use for</th></tr></thead>
         <tbody>
-          <tr><td>Quick</td><td class="n">3 replicates</td><td class="n">20 to 200</td><td class="n">10</td><td class="n">50</td><td>A first look, or checking that a matrix loads correctly</td></tr>
-          <tr><td>Standard</td><td class="n">10 replicates</td><td class="n">100 to 5,000</td><td class="n">20</td><td class="n">300</td><td>Most matrices</td></tr>
-          <tr><td>Thorough</td><td class="n">30 replicates</td><td class="n">500 to 20,000</td><td class="n">30</td><td class="n">2,000</td><td>Final analyses</td></tr>
+          <tr><td>Quick</td><td class="n">5 replicates</td><td class="n">20 to 200</td><td class="n">10</td><td class="n">100</td><td>A first look, or checking that a matrix loads correctly</td></tr>
+          <tr><td>Standard</td><td class="n">50 replicates</td><td class="n">100 to 5,000</td><td class="n">20</td><td class="n">1,000</td><td>Most matrices</td></tr>
+          <tr><td>Thorough</td><td class="n">200 replicates</td><td class="n">500 to 20,000</td><td class="n">30</td><td class="n">5,000</td><td>Final analyses</td></tr>
         </tbody>
       </table></div>
-      <p>The minimum is there because a few replicates in a row can all stop at the same local optimum. On one test matrix (Aguado 2009), OpenClade 0.2 stopped after 12 replicates, 5 of which had found the same length, with two different seeds. Both were one step too long.</p>
+      <p>The minimum is there because a few replicates in a row can all stop at the same local optimum. On one test matrix (Aguado 2009), OpenClade 0.2 stopped after 12 replicates, 5 of which had found the same length, with two different seeds. Both were one step too long. The best length must be found many times because a group of trees that only 5% of the successful replicates reach is missed one time in five after 30 of them, and one time in thirteen after 50.</p>
+      <p>Above 150 taxa, where each replicate takes longer, fewer are asked for: at 300 taxa, half the numbers in the first two columns. Trees of more than 60 taxa are searched one region at a time.</p>
       <h3 id="constraints"><a class="self" href="#constraints">Constraints</a></h3>
       <p>Under <span class="ui">More settings</span>, a constraint limits the search to trees with, or without, a group. Write one group per line, with taxon names separated by commas:</p>
       <pre><code>Taxon A, Taxon B, Taxon C
@@ -454,7 +455,7 @@ not: Taxon D, Taxon E</code></pre>
       </dl>
       <h3 id="converged"><a class="self" href="#converged">Did the search find the shortest trees?</a></h3>
       <p>No heuristic search can guarantee it. <span class="ui">Found in replicates</span> shows the evidence: "19 of 100" means the best length was reached independently in 19 of the 100 replicates used. Good signs are that the number asked for was reached, that the time limit was not, and that a second seed finds the same length and the same strict consensus. If the result says the best length was found in fewer replicates than asked, or only by combining trees from different replicates, or that new trees were still turning up when it ended, use Thorough or a longer time limit.</p>
-      <p>On 31 published matrices of 20 to 88 taxa, Standard searches from two seeds found the same best length and the same strict consensus on all 31. On two cores 25 finished within 30 seconds, and the longest took about two minutes. With gaps read as missing data, OpenClade and TNT gave the same best length and the same strict consensus on all 31. The <a href="https://github.com/kk25081998/openclade/blob/main/VALIDATION.md">validation report</a> has the tables.</p>
+      <p>On 31 published matrices of 20 to 88 taxa, Standard searches from three seeds found the same best length and the same strict consensus on all 31. On two cores 21 finished within 30 seconds, and the longest took about three minutes. With gaps read as missing data, OpenClade and TNT gave the same best length and the same strict consensus on all 31. The <a href="https://github.com/kk25081998/openclade/blob/main/VALIDATION.md">validation report</a> has the tables.</p>
     </section>
 
     <section aria-labelledby="support">
@@ -609,7 +610,7 @@ not: Taxon D, Taxon E</code></pre>
       <details class="faq"><summary>My tree length is different from TNT or PAUP*</summary>
         <p>Check four things. First, the gap treatment: TNT and PAUP* read gaps as missing by default, so choose Missing to compare. Second, the character settings under <span class="ui">Characters</span> in step 2: ordered characters, weights and exclusions must match (a study may describe them in its text without putting them in the file). Third, the weighting: equal or implied, and the same <i>k</i>. Fourth, the number of trees: TNT collapses branches with no support, as OpenClade does by default; keep <span class="ui">Collapse branches with no support</span> ticked to compare tree counts.</p></details>
       <details class="faq"><summary>The analysis is slow</summary>
-        <p>Matrices of 70 or more taxa with many gaps can take a minute or two, and matrices of several hundred taxa much longer. Use more CPU cores under More settings, and keep the tab in front, because browsers slow down background tabs. A Quick search first will tell you whether the matrix loads and behaves as expected. Bremer support adds a search per clade.</p></details>
+        <p>Matrices of 60 to 90 taxa usually take between 10 seconds and 3 minutes, and larger ones several minutes or more. If the time limit is reached, raise it under More settings. Use more CPU cores under More settings, and keep the tab in front, because browsers slow down background tabs. A Quick search first will tell you whether the matrix loads and behaves as expected. Bremer support adds a search per clade.</p></details>
       <details class="faq"><summary>The strict consensus has almost no structure</summary>
         <p>The shortest trees disagree with each other. Look at the majority-rule consensus and the support values to see which parts of the tree are stable, and check whether a few taxa with much missing data are moving around. Implied weighting often resolves more; compare it with equal weights in the <a href="#compare">Robustness</a> tab before relying on it.</p></details>
       <details class="faq"><summary>I closed the tab and lost my results</summary>
@@ -624,7 +625,7 @@ not: Taxon D, Taxon E</code></pre>
       <h2 id="limits"><a class="self" href="#limits">Limitations</a></h2>
       <ul>
         <li>No step matrices, irreversible or Dollo characters, or continuous characters.</li>
-        <li>Not built for very large matrices: beyond about 150 taxa with many gaps a search can need hours.</li>
+        <li>Matrices of up to 500 taxa can be searched, but the largest may need more than the default time limit. TNT is still the better tool for thousands of taxa.</li>
         <li>Resampling uses a fast search in each replicate, and Bremer values are upper bounds.</li>
         <li>Under implied weights there is no extended weighting for missing data.</li>
         <li>ACCTRAN and DELTRAN are not offered for characters scored with the inapplicable algorithm.</li>

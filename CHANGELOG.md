@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (not yet released)
+## 0.3.0 (2026-12-22)
 
 ### Results that change
 
@@ -10,8 +10,10 @@
 ### Search
 
 - **A new search engine.** The whole search now runs in one WebAssembly kernel (`src/kernel/kernel.c`) that scores 128 characters at a time and recomputes only the parts of a tree that a rearrangement changed. It covers everything the app offers: the three gap treatments, equal and implied weights, ordered and weighted characters, constraints, collapsing, resampling and Bremer support. The JavaScript engine of earlier versions stays in the code as the reference the kernel is tested against.
-- **A stricter stopping rule, with two parts.** The best length must be found by more replicates than before (3, 10 or 30 for Quick, Standard and Thorough, out of at least 20, 100 or 500). Then the search looks for equally short trees it has missed.
-- **Mixing rounds find rare islands of trees.** Some groups of equally short trees are reached by only one replicate in a hundred, and a strict consensus made without them shows clades it should not. The search now takes trees from random replicates, near misses included, fuses them, and searches briefly from the result, until a long run of attempts brings no new tree. On Zanol2014, two seeds that had given strict consensus trees of 41 and 29 clades now both give the same 28.
+- **A stricter stopping rule, with two parts.** The best length must be found by many more replicates than before (5, 50 or 200 for Quick, Standard and Thorough, out of at least 20, 100 or 500). Then the search looks for equally short trees it has missed.
+- **Large matrices.** Above 60 taxa the search works on one region of the tree at a time, and rescoring visits only the part of the tree a rearrangement changed. A simulated matrix of 300 taxa and 500 characters, half of them with gaps, takes about 3 minutes for a whole search on two cores. Above 150 taxa fewer replicates are asked for.
+- **Implied weights** are screened as fast as equal weights, which makes these searches several times faster.
+- **Mixing rounds find rare islands of trees.** Some groups of equally short trees are reached by only one replicate in a hundred, and a strict consensus made without them shows clades it should not. The search now takes trees from random replicates, near misses included, fuses them, or takes some taxa off a shortest tree and puts them back in a random order, and searches briefly from the result, until a long run of attempts brings no new tree (100, 1,000 or 5,000 attempts). Three seeds give the same strict consensus on all 31 benchmark matrices.
 - **Trees to keep** is 25,000 by default (was 100) and can be set up to 100,000 (was 5,000).
 - **The default time limit is 900 seconds** (was 300).
 - Bremer values also use the longer trees met during the main search, so they can be lower (closer to the true value) than before.
@@ -20,6 +22,7 @@
 ### App
 
 - **The page now starts on Standard effort, as the guide says.** Every earlier version ran its built-in example on Quick and left the setting there, so a matrix loaded afterwards was analysed on Quick unless you changed it.
+- TNT files with no `;` after the matrix now load, and settings after such a matrix are read.
 - The result says when a limit on trees was reached, or when new trees were still turning up as the search ended.
 - Large results stay usable: up to 1,000 trees are listed in the tree menu, and all of them are in the exports.
 - The app needs WebAssembly, which every current browser has. Where it is switched off, the page says so and links to version 0.2.1.
