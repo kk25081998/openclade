@@ -2139,7 +2139,7 @@
       if (p === root) { supported[v] = 1; continue; } // this is the branch to the root tip
       const o = v * nc, po = p * nc;
       for (let j = 0; j < nc; j++) {
-        if (!(w[j] > 0)) continue;
+        if (!(w[j] > 0) && !(d.hs && d.hs.inBlock[j])) continue; // in a block the weight is only that of the screen
         let a = fin[o + j], b = fin[po + j];
         if (isNA[j]) { a &= ISAPPLIC; b &= ISAPPLIC; if (!a || !b) continue; }
         if ((a & b) === 0) { supported[v] = 1; break; }

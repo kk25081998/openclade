@@ -982,7 +982,7 @@ EXPORT(init) void init(const int *hdr, const int *cols, const int *tips, const d
   int *ks = NEWI(nc), *mp = NEWI(nc * 32), *ord = NEWI(nc), *rfc = NEWI(nc);
   for (int j = 0; j < nc; j++) {
     cNA[j] = cols[4 * j]; rfc[j] = cols[4 * j + 1]; cGrp[j] = cols[4 * j + 2]; cChar[j] = cols[4 * j + 3]; baseW[j] = w[j];
-    u32 used = 0; for (int t = 0; t < n; t++) { int x = tips[j * n + t]; if (x != -1) used |= cNA[j] ? (u32)x & ~1u : (u32)x; }
+    u32 used = 0; for (int t = 0; t < n; t++) { int x = tips[j * n + t]; if (x != -1) used |= cNA[j] && !hb ? (u32)x & ~1u : (u32)x; }
     int k = 0; for (int b = 0; b < 32; b++) mp[j * 32 + b] = used >> b & 1 ? k++ : -1;
     ks[j] = k ? k : 1;
   }
@@ -1012,7 +1012,7 @@ EXPORT(init) void init(const int *hdr, const int *cols, const int *tips, const d
     int b = cB[j], q = cQ[j]; u64 bit = 1ULL << (q & 63); int h = q >> 6;
     valid[b][h] |= bit; sg[b * 128 + q] = cGrp[j]; if (gLen[cGrp[j]] > 1) multiS[b][h] |= bit;
     for (int t = 0; t < n; t++) {
-      int x = tips[j * n + t], all = x == -1 || (cNA[j] && (rfc[j] || (x & 1)));
+      int x = tips[j * n + t], all = x == -1 || (cNA[j] && !hb && (rfc[j] || (x & 1)));
       for (int s = 0; s < 32; s++) if (mp[j * 32 + s] >= 0 && (all || ((u32)x >> s & 1))) tipS[t * rl + bo[b] + mp[j * 32 + s]][h] |= bit;
       if (all) for (int p = 0; p < bp[b]; p++) tipS[t * rl + bo[b] + p][h] |= bit;
     }

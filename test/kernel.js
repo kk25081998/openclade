@@ -68,6 +68,18 @@ for (const f of files) {
       }
     }
   }
+  // hierarchical characters (Hopkins & St John 2021)
+  const H = P.findHierarchy(mx).blocks;
+  if (H.length) for (const alpha of [1, 0.5, 0.3]) {
+    const data = E.encode(mx, 'hierarchical', { hierarchy: H, alpha }), sc = new E.Scorer(data), ker = new K.Kernel(data, { slack: 2, keepSlack: 4 }), x = ker.x;
+    for (let i = 0; i < 6; i++) { const t = E.rootOn(E.randomTree(n, rng), 0); ker.load(t); const a = sc.length(t), b = x.score(), lb = x.screen(); nScore++; if (a !== b) fail(f, 'hierarchical score', a, b); if (lb > b) fail(f, 'hierarchical screen', lb, '>', b); }
+    x.seed(7, nSearch, 1); x.wagner();
+    for (const st of [() => x.climb(0), () => x.climb(1), () => x.drift(6), () => x.ratchet(), () => x.improve(2, -1)]) {
+      const s = st(), t = ker.tree(), r = sc.length(t); nSearch++; if (s !== r) fail(f, 'hierarchical search score', s, 'rescored', r);
+      const sup = new Uint8Array(x.memory.buffer, (x.key(1), x.supported()), ker.m).slice(); if (E.collapseFrom(t, sup).keys.sort().join('|') !== E.collapseTree(sc, t).keys.sort().join('|')) fail(f, 'hierarchical collapsing');
+    }
+    if (x.blockOverflow()) fail(f, 'possibilities dropped', x.blockOverflow());
+  }
   if (n <= 60) {
     const data = E.encode(mx, 'inapplicable'), res = ['simd', 'base'].map((b) => { const k = new K.Kernel(data, { build: b }); k.x.seed(3, 0, 1); const s = k.x.replicate(4, 1, 0); return s + ' ' + E.treeKey(k.tree()); });
     nBuild++; if (res[0] !== res[1]) fail(f, 'SIMD and plain builds differ');

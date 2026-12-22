@@ -212,7 +212,9 @@ th.num { text-align: right; }
 .check { display: inline-flex; gap: 6px; align-items: center; font-size: .88rem; color: var(--ink); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
 /* additions for v0.2 */
-.seg.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.seg.two, .seg.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.seg.four label:nth-child(2) { border-right: 0; }
+.seg.four label:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
 .inline { display: flex; align-items: center; gap: 8px; font-size: .86rem; }
 .inline input { width: 90px; }
 textarea.short { min-height: 68px; font-size: .8rem; }
@@ -278,6 +280,14 @@ tr.off td { color: var(--muted); }
           <button class="small" id="loadPaste">Load pasted text</button>
         </div>
       </details>
+      <details>
+        <summary>Open from a web address</summary>
+        <div class="field" style="margin-top:8px">
+          <input type="url" id="url" placeholder="https://github.com/…/matrix.nex" aria-label="Web address of a matrix" aria-describedby="urlHint" autocomplete="off" spellcheck="false">
+          <button class="small" id="loadUrl">Open</button>
+          <p class="hint" id="urlHint">A NEXUS, TNT or saved analysis file, for example on GitHub or Zenodo. It comes straight to your browser. The Export tab makes links that open a matrix with its settings.</p>
+        </div>
+      </details>
       <div id="dataInfo"></div>
       <div id="savedInfo"></div>
     </section>
@@ -286,12 +296,20 @@ tr.off td { color: var(--muted); }
       <h2 id="h-set"><span class="step" aria-hidden="true">2</span>Choose settings</h2>
       <div class="field">
         <div class="fhead"><span class="lbl" id="gapLbl">Treat gaps (–) as</span><a class="ask" href="{{DOCS}}#gaps" target="_blank" rel="noopener" aria-label="Gaps and inapplicable characters, in the user guide (opens in a new tab)" title="Which gap treatment should I use? (user guide)">?</a></div>
-        <div class="seg" role="radiogroup" aria-labelledby="gapLbl">
+        <div class="seg four" role="radiogroup" aria-labelledby="gapLbl">
           <label><input type="radio" name="gap" id="gapInapp" value="inapplicable" checked>Inapplicable</label>
           <label><input type="radio" name="gap" id="gapMissing" value="missing">Missing</label>
           <label><input type="radio" name="gap" id="gapExtra" value="extra">Extra state</label>
+          <label><input type="radio" name="gap" id="gapHier" value="hierarchical">Hierarchical</label>
         </div>
         <p class="hint" id="gapHint"></p>
+        <div id="hierBox" hidden>
+          <label for="hierarchy">Which characters depend on which</label>
+          <textarea id="hierarchy" class="short" spellcheck="false" placeholder="12=0: 13-16" aria-describedby="hierHint"></textarea>
+          <p class="hint" id="hierHint"></p>
+          <div class="inline"><label for="alpha">Scaling factor α</label><input type="number" id="alpha" min="0" max="1" step="0.1" value="1" aria-describedby="alphaHint"><button type="button" class="small quiet" id="hierAuto">Work out again</button></div>
+          <p class="hint" id="alphaHint">How much the dependent characters count: 0 ignores them, 1 lets those of one structure count for up to one step per branch.</p>
+        </div>
       </div>
       <div class="field">
         <div class="fhead"><span class="lbl" id="wtLbl">Character weighting</span><a class="ask" href="{{DOCS}}#weighting" target="_blank" rel="noopener" aria-label="Equal and implied weighting, in the user guide (opens in a new tab)" title="Equal or implied weights? (user guide)">?</a></div>
@@ -474,6 +492,7 @@ tr.off td { color: var(--muted); }
             <label class="check"><input type="checkbox" id="planGapI" checked> Inapplicable</label>
             <label class="check"><input type="checkbox" id="planGapM" checked> Missing</label>
             <label class="check"><input type="checkbox" id="planGapE" checked> Extra state</label>
+            <label class="check"><input type="checkbox" id="planGapH"> Hierarchical (equal weights only)</label>
           </fieldset>
           <fieldset><legend>Weighting</legend>
             <label class="check"><input type="checkbox" id="planEW" checked> Equal weights</label>
@@ -547,11 +566,13 @@ const GAP_HINTS = {
   inapplicable: 'Use when “–” means the character does not apply, such as tail colour in an animal without a tail. Brazeau, Guillerme & Smith (2019) algorithm.',
   missing: 'Gaps are read as “?” (unknown), as in the default settings of TNT and PAUP*.',
   extra: 'Each gap counts as one more state, like 0 or 1.',
+  hierarchical: 'Characters that depend on a structure are scored together with the one that says whether it is present, so a structure with many characters does not count many times. Hopkins & St John (2021). Equal weights only.',
 };
 const WT_HINTS = {
   equal: 'Every step counts the same.',
   implied: 'Characters with more homoplasy count for less (Goloboff 1993). Each character costs e / (e + k) for e extra steps; a lower k downweights homoplasy more.',
 };
+let linkTurn = 0; // goes up when a matrix is loaded, so that an earlier link still opening is dropped
 const state = { mx: null, text: '', name: '', citation: '', run: null, handle: null, saved: null, lint: null };
 const DOCS = document.querySelector('.nav a[target]').getAttribute('href'); // the user guide, as linked in the top bar
 const store = { // per-browser conveniences only; the app works without them
@@ -653,11 +674,13 @@ function loadText(text, name, citation, keepSaved) {
   $('excluded').value = mx.excluded ? rangesOf(mx.excluded) : '';
   $('useWeights').checked = true; $('useWeights').disabled = !mx.weights;
   $('constraints').value = ''; $('conMsg').innerHTML = '';
-  if (mx.concavity) { setRadio('wt', 'implied'); $('concavity').value = mx.concavity; } else setRadio('wt', 'equal');
+  fillHierarchy(); $('alpha').value = 1;
+  if (mx.concavity && radio('gap') !== 'hierarchical') { setRadio('wt', 'implied'); $('concavity').value = mx.concavity; } else setRadio('wt', 'equal');
   updateHints(); updateCharSummary(); updatePlan();
   $('run').disabled = false; $('compare').disabled = false; $('planRun').disabled = false;
   clearResults();
   buildCheck();
+  state.address = null; state.form0 = formSnapshot(); linkTurn++;
   return true;
 }
 function fillOutgroupMore() {
@@ -710,7 +733,12 @@ $('outgroup').addEventListener('change', fillOutgroupMore);
 
 /* ---------- settings ---------- */
 function updateHints() {
-  $('gapHint').textContent = GAP_HINTS[radio('gap')];
+  const gap = radio('gap'), hier = gap === 'hierarchical';
+  $('gapHint').textContent = GAP_HINTS[gap];
+  $('hierBox').hidden = !hier;
+  if (hier && radio('wt') === 'implied') setRadio('wt', 'equal');
+  $('wtImplied').disabled = hier;
+  if (hier) updateHierarchy();
   const it = INTENSITY[radio('int')];
   $('intHint').textContent = `${it.use} Runs at least ${minRepsFor(it, state.mx ? state.mx.taxa.length : 0)} replicates and goes on until ${hitsFor(it, state.mx ? state.mx.taxa.length : 0)} of them have found the best tree length. Then it combines their trees until ${it.mix.toLocaleString('en-US')} tries in a row bring no new tree.`;
   const wt = radio('wt');
@@ -718,6 +746,44 @@ function updateHints() {
   $('wtHint').textContent = WT_HINTS[wt];
 }
 document.querySelectorAll('input[name=gap],input[name=int],input[name=wt]').forEach((r) => r.addEventListener('change', updateHints));
+
+// Hierarchical characters, one line per controlling character: "12=0: 13-16" means that characters 13 to 16
+// do not apply where character 12 has state 0. Filled in from where the gaps of the matrix are.
+function hierarchyText(blocks) { return blocks.map((b) => `${b.c + 1}=${b.absent}: ${b.deps.length ? rangesOf(flagsOf(b.deps, state.mx.nchar)) : ''}`).join('\n'); }
+function flagsOf(list, n) { const f = new Array(n).fill(false); for (const i of list) f[i] = true; return f; }
+function fillHierarchy() {
+  const h = P.findHierarchy(state.mx);
+  $('hierarchy').value = hierarchyText(h.blocks); state.hierFound = $('hierarchy').value;
+}
+function readHierarchy() {
+  const mx = state.mx, nc = mx.nchar, errors = [], blocks = [], owner = new Map(), at = new Map();
+  $('hierarchy').value.split(/\r?\n/).forEach((line, k) => {
+    if (!line.trim()) return;
+    const where = `Dependent characters, line ${k + 1}`, m = line.match(/^\s*(\d+)\s*(?:=\s*(\S+?))?\s*:\s*(.*)$/);
+    if (!m) { errors.push(`${where}: write it as 12=0: 13-16.`); return; }
+    const c = +m[1] - 1, absent = m[2] === undefined ? '0' : m[2], unknown = [], deps = P.charList(m[3], nc, null, unknown);
+    if (c < 0 || c >= nc || unknown.length || !deps.length) { errors.push(`${where}: use character numbers from 1 to ${nc}.`); return; }
+    if (at.has(c)) { errors.push(`${where}: character ${c + 1} is already on another line.`); return; }
+    if (!mx.symbols.includes(absent)) { errors.push(`${where}: the matrix has no state ${absent}.`); return; }
+    if (!mx.cells.some((r) => Array.isArray(r[c]) && r[c].includes(absent))) { errors.push(`${where}: no taxon has state ${absent} of character ${c + 1}.`); return; }
+    for (const d of deps) { if (d === c) errors.push(`${where}: character ${c + 1} cannot depend on itself.`); else if (owner.has(d)) errors.push(`${where}: character ${d + 1} already depends on character ${owner.get(d) + 1}.`); else owner.set(d, c); }
+    at.set(c, blocks.length); blocks.push({ c, absent, deps });
+  });
+  for (const b of blocks) { let x = b.c, n = 0; while (owner.has(x) && n <= blocks.length) { x = owner.get(x); n++; } if (n > blocks.length) { errors.push(`Dependent characters: characters ${b.c + 1} and ${owner.get(b.c) + 1} depend on each other.`); break; } }
+  const loose = []; // characters with gaps that depend on nothing
+  for (let c = 0; c < nc; c++) if (!owner.has(c) && mx.cells.some((r) => r[c] === '-')) loose.push(c);
+  return { blocks, errors, nDeps: owner.size, loose };
+}
+function updateHierarchy() {
+  if (!state.mx || $('hierBox').hidden) return;
+  const h = readHierarchy(), hint = $('hierHint');
+  hint.classList.toggle('bad', h.errors.length > 0);
+  hint.textContent = h.errors.length ? h.errors[0]
+    : (h.blocks.length ? `${plural(h.blocks.length, 'character')} control${h.blocks.length === 1 ? 's' : ''} ${h.nDeps} other${h.nDeps === 1 ? '' : 's'}${$('hierarchy').value === state.hierFound ? ', worked out from where the gaps are. Check them.' : '.'}` : 'No character controls another, so this is the same as Missing.') +
+      (h.loose.length ? ` ${plural(h.loose.length, 'character')} with gaps depend${h.loose.length === 1 ? 's' : ''} on no other here (${rangesOf(flagsOf(h.loose.slice(0, 12), state.mx.nchar))}${h.loose.length > 12 ? ', …' : ''}): ${h.loose.length === 1 ? 'its' : 'their'} gaps are read as unknown.` : '') + ' 12=0: 13-16 means that characters 13 to 16 do not apply where character 12 has state 0.';
+}
+$('hierarchy').addEventListener('input', updateHierarchy);
+$('hierAuto').addEventListener('click', () => { if (state.mx) { fillHierarchy(); updateHierarchy(); } });
 
 // Ordered / excluded characters as typed, and the file's weights if wanted.
 function charSettings() {
@@ -770,7 +836,7 @@ function prepare() {
   const src = state.mx, og = +$('outgroup').value;
   const order = [og].concat(src.taxa.map((_, i) => i).filter((i) => i !== og));
   const newIndex = new Map(order.map((old, i) => [old, i]));
-  const cs = charSettings(), con = readConstraints();
+  const cs = charSettings(), con = readConstraints(), hier = readHierarchy();
   const mx = Object.assign({}, src, { taxa: order.map((i) => src.taxa[i]), cells: order.map((i) => src.cells[i]), ordered: cs.ordered, excluded: cs.excluded, weights: cs.weights });
   const more = $('ogDetails').open ? [...$('outgroupMore').selectedOptions].map((o) => +o.value).filter((i) => i !== og) : [];
   const outIdx = [0].concat(more.map((i) => newIndex.get(i))).sort((a, b) => a - b);
@@ -789,11 +855,13 @@ function prepare() {
     outgroup: mx.taxa[0], outgroupTaxa: outIdx.map((i) => mx.taxa[i]), outIdx, ingroupMono,
     orderedText: $('ordered').value.trim(), excludedText: $('excluded').value.trim(), useWeights: !!cs.weights,
     nOrdered: cs.nOrdered, nExcluded: cs.nExcluded, nWeighted: cs.nWeighted,
+    alpha: clamp(isFinite(parseFloat($('alpha').value)) ? parseFloat($('alpha').value) : 1, 0, 1), hierarchyText: $('hierarchy').value.trim(), nControl: hier.blocks.length, nDependent: hier.nDeps, nLoose: hier.loose.length,
     constraintsText: $('constraints').value.trim(), nPos: con.pos.length, nNeg: con.neg.length,
   };
   const hasCon = constraint.pos.length || constraint.neg.length;
-  return { mx, settings, constraint: hasCon ? constraint : null, charOpts: { concavity: settings.concavity }, errors: cs.errors.concat(con.errors) };
+  return { mx, settings, constraint: hasCon ? constraint : null, charOpts: charOptsFor(settings.gapMode, settings.concavity, hier.blocks, settings.alpha), hierarchy: hier, errors: cs.errors.concat(con.errors, settings.gapMode === 'hierarchical' ? hier.errors : []) };
 }
+function charOptsFor(gapMode, concavity, blocks, alpha) { return gapMode === 'hierarchical' ? { concavity: null, hierarchy: blocks, alpha } : { concavity }; }
 function mxForWorker(mx) { return { taxa: mx.taxa, cells: mx.cells, nchar: mx.nchar, symbols: mx.symbols, ordered: mx.ordered, weights: mx.weights, excluded: mx.excluded }; }
 function setBusy(busy) {
   $('run').disabled = busy || !state.mx; $('compare').disabled = busy || !state.mx; $('planRun').disabled = busy || !state.mx; $('stop').disabled = !busy;
@@ -955,7 +1023,7 @@ function scoreUserTrees(text, fileName) {
 
 /* ---------- saved analyses ---------- */
 // An analysis file holds the matrix, every setting and the result, so that anyone can open it here and run it again.
-const FORM_FIELDS = ['maxTrees', 'timeLimit', 'seed', 'cores', 'support', 'reps', 'concavity', 'ordered', 'excluded', 'constraints'];
+const FORM_FIELDS = ['hierarchy', 'alpha', 'maxTrees', 'timeLimit', 'seed', 'cores', 'support', 'reps', 'concavity', 'ordered', 'excluded', 'constraints'];
 const FORM_CHECKS = ['bremer', 'collapse', 'useWeights', 'ingroupMono'];
 function formSnapshot() {
   const f = { gap: radio('gap'), wt: radio('wt'), int: radio('int'), outgroup: state.mx.taxa[+$('outgroup').value],
@@ -1040,12 +1108,13 @@ const GAP_INFO = {
   inapplicable: { name: 'Inapplicable', label: 'gaps as inapplicable', short: 'I' },
   missing: { name: 'Missing', label: 'gaps as missing data', short: 'M' },
   extra: { name: 'Extra state', label: 'gaps as an extra state', short: 'E' },
+  hierarchical: { name: 'Hierarchical', label: 'hierarchical characters', short: 'H' },
 };
 const PLAN_COLOURS = ['--s0', '--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7'];
 // The analyses chosen in the Robustness tab. gapsOnly: the three gap treatments with the weighting of step 2.
 function readPlan(gapsOnly) {
   const cs = charSettings();
-  const gaps = gapsOnly ? ['inapplicable', 'missing', 'extra'] : [['planGapI', 'inapplicable'], ['planGapM', 'missing'], ['planGapE', 'extra']].filter(([id]) => $(id).checked).map(([, m]) => m);
+  const gaps = gapsOnly ? ['inapplicable', 'missing', 'extra'] : [['planGapI', 'inapplicable'], ['planGapM', 'missing'], ['planGapE', 'extra'], ['planGapH', 'hierarchical']].filter(([id]) => $(id).checked).map(([, m]) => m);
   let weights;
   if (gapsOnly) weights = [radio('wt') === 'implied' ? clamp(+$('concavity').value || 12, 0.1, 1000) : null];
   else {
@@ -1056,7 +1125,7 @@ function readPlan(gapsOnly) {
   if (!gapsOnly && cs.nOrdered) { ords = []; if ($('planOrdOn').checked) ords.push(true); if ($('planOrdOff').checked) ords.push(false); }
   const plan = [];
   const vary = { gap: gaps.length > 1, wt: weights.length > 1, ord: ords.length > 1 };
-  for (const g of gaps) for (const k of weights) for (const o of ords) {
+  for (const g of gaps) for (const k of g === 'hierarchical' ? [null] : weights) for (const o of ords) {
     const parts = [], shorts = [], labels = [];
     if (vary.gap || (!vary.wt && !vary.ord)) { parts.push(GAP_INFO[g].name); shorts.push(GAP_INFO[g].short); }
     labels.push(GAP_INFO[g].label);
@@ -1073,7 +1142,7 @@ function updatePlan() {
   const n = readPlan(false).plan.length;
   $('planCount').textContent = n < 2 ? 'Choose at least two analyses.' : `${n} analyses, one after another.`;
 }
-['planGapI', 'planGapM', 'planGapE', 'planEW', 'planOrdOn', 'planOrdOff'].forEach((id) => $(id).addEventListener('change', updatePlan));
+['planGapI', 'planGapM', 'planGapE', 'planGapH', 'planEW', 'planOrdOn', 'planOrdOff'].forEach((id) => $(id).addEventListener('change', updatePlan));
 $('planK').addEventListener('input', updatePlan);
 $('compare').addEventListener('click', () => startCompare(true));
 $('planRun').addEventListener('click', () => startCompare(false));
@@ -1082,8 +1151,8 @@ function startCompare(gapsOnly) {
   if (!state.mx) return;
   if (noKernel()) return;
   const prep = prepare();
-  if (showSettingErrors(prep.errors)) return;
   const P2 = readPlan(gapsOnly);
+  if (showSettingErrors(prep.errors.concat(P2.plan.some((a) => a.gapMode === 'hierarchical') ? prep.hierarchy.errors : []))) return;
   if (P2.plan.length < 2) { selectTab('gaps'); $('planCount').textContent = 'Choose at least two analyses to compare.'; return; }
   if (state.handle) { state.handle.stop(); state.handle = null; }
   const { mx, settings } = prep;
@@ -1113,7 +1182,7 @@ function nextAnalysis(cmp) {
   const k = cmp.k, an = cmp.plan[k], of = cmp.plan.length;
   const settings = Object.assign({}, cmp.settings, { gapMode: an.gapMode, weighting: an.concavity ? 'implied' : 'equal', concavity: an.concavity });
   const mx = an.ordered ? cmp.mx : Object.assign({}, cmp.mx, { ordered: null });
-  const run = newRun({ mx, settings, constraint: cmp.prep.constraint, charOpts: { concavity: an.concavity } }, { treatment: an });
+  const run = newRun({ mx, settings, constraint: cmp.prep.constraint, charOpts: charOptsFor(an.gapMode, an.concavity, cmp.prep.hierarchy.blocks, cmp.settings.alpha) }, { treatment: an });
   cmp.current = run;
   const word = cmp.gapsOnly ? 'Treatment' : 'Analysis';
   $('progText').textContent = `${word} ${k + 1} of ${of}, ${an.label}: building starting trees…`;
@@ -1226,18 +1295,18 @@ function showResults() {
   const lenText = Number.isInteger(run.length) ? String(run.length) : run.length.toFixed(2);
   const stats = [];
   if (data.iw) stats.push(['Fit (implied weights, k = ' + data.iw.k + ')', fmtScore(run), 'Sum over characters of e / (e + k), where e is the number of extra steps. Lower is better.']);
-  stats.push(['Tree length (steps)', data.iw ? lenText : fmtScore(run), data.iw ? 'Weighted number of steps on tree 1, for reference; under implied weights trees are chosen by fit.' : 'Number of character-state changes on the shortest trees found. Shorter is better under parsimony.']);
+  stats.push([data.hs ? 'Tree score (steps)' : 'Tree length (steps)', data.iw ? lenText : fmtScore(run), data.hs ? 'Steps of the characters scored on their own, plus the cost of each structure with the characters that depend on it (Hopkins & St John 2021). Lower is better.' : data.iw ? 'Weighted number of steps on tree 1, for reference; under implied weights trees are chosen by fit.' : 'Number of character-state changes on the shortest trees found. Shorter is better under parsimony.']);
   if (user) stats.push(['Trees scored', run.trees.length, 'Trees read from ' + run.treeFile + '.']);
   else {
     stats.push(['Shortest trees found', run.trees.length + (capped ? '+' : ''), (capped ? 'The limit on trees to keep was reached. ' : '') + (settings.collapse ? 'Trees of the best score that differ once branches no character supports are collapsed (TNT’s rule 1); one fully resolved tree is kept for each. ' : 'Distinct fully resolved trees of the best score (most parsimonious trees, MPTs). ') + `${run.col.length} distinct after collapsing branches with no support.`]);
     if (settings.collapse && run.col.length !== run.trees.length) stats.push(['After collapsing', run.col.length, 'Distinct trees once branches that no character supports are collapsed (TNT’s rule 1).']);
     if (run.hits != null) stats.push(['Found in replicates', `${run.hits} of ${run.reps}`, `The best score was reached independently in ${run.hits} of the ${run.reps} replicates used. At least ${settings.minReps} are always run, and more until ${settings.hits} have found the best score.` + (run.hits === 0 ? ' Here it was reached only by combining replicates (tree fusing).' : '')]);
   }
-  stats.push(['Consistency index', run.ci.toFixed(3), 'CI: 1 means no homoplasy. Calculated over characters not scored with the inapplicable algorithm.']);
+  stats.push(['Consistency index', run.ci.toFixed(3), 'CI: 1 means no homoplasy. ' + (data.hs ? 'Calculated with each character on its own and gaps as missing data.' : 'Calculated over characters not scored with the inapplicable algorithm.')]);
   stats.push(['Retention index', run.ri.toFixed(3), 'RI: how much of the possible similarity is retained as synapomorphy (0 to 1). Same characters as CI.']);
   if (!user) stats.push(['Search time', ((run.elapsed || (Date.now() - run.started)) / 1000).toFixed(1) + ' s', run.timedOut ? 'The time limit was reached.' : 'Time taken by the tree search.']);
   $('stats').innerHTML = stats.map(([k, v, t]) => `<div class="stat" title="${esc(t)}"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
-  const gapWords = { inapplicable: 'gaps as inapplicable', missing: 'gaps as missing data', extra: 'gaps as an extra state' };
+  const gapWords = { inapplicable: 'gaps as inapplicable', missing: 'gaps as missing data', extra: 'gaps as an extra state', hierarchical: `hierarchical characters (α = ${settings.alpha})` };
   $('resWhat').innerHTML = `<b>${esc(state.name)}</b>, ${user ? `trees from ${esc(run.treeFile)}, ` : ''}${gapWords[settings.gapMode]}${data.iw ? `, implied weights (k = ${data.iw.k})` : ''}, rooted on ${esc(settings.outgroupTaxa.length > 1 ? plural(settings.outgroupTaxa.length, 'outgroup taxon', 'outgroup taxa') : settings.outgroup)}` +
     (run.support ? `, ${run.support.replicates} ${run.support.method} replicates` : '') + (run.bremer ? ', Bremer support' : '');
   // notes about this run
@@ -1718,8 +1787,17 @@ function buildExports() {
   blocks.push(['MrBayes file for a Bayesian analysis of the same matrix (Mk model)', mrBayes(run), base + '-mrbayes.nex']);
   blocks.push(['TNT script to repeat the search in TNT', tntScript(run), base + '.tnt']);
   blocks.push(['Tree figure as shown in the Tree tab (SVG, for Inkscape or Illustrator)', run.lastSVG || '', base + '-tree.svg']);
-  $('exports').innerHTML = '<p class="hint">The figure can also be saved as PNG or PDF with the buttons above the tree in the Tree tab.</p>' + blocks.map(([h, txt, file], i) => exportBlock('exp' + i, h, txt, file)).join('');
+  $('exports').innerHTML = `<div class="export" id="share"><div class="fhead"><span class="lbl">Links that open this matrix with these settings</span><a class="ask" href="${DOCS}#links" target="_blank" rel="noopener" aria-label="Links, in the user guide (opens in a new tab)" title="Links that open a matrix (user guide)">?</a></div>
+    <div class="row" style="align-items:center;gap:8px">${state.address ? '<button class="small" id="linkAddress">Copy link to the file</button>' : ''}<button class="small" id="linkData">Copy link with the matrix in it</button></div>
+    <p class="hint" id="linkNote">${state.address ? 'The first link opens the file from where it is now. The second holds' : 'The link holds'} the matrix itself, compressed, after a # sign. That part of an address is never sent to a server, but anyone who has the link has your matrix.</p></div>` + '<p class="hint">The figure can also be saved as PNG or PDF with the buttons above the tree in the Tree tab.</p>' + blocks.map(([h, txt, file], i) => exportBlock('exp' + i, h, txt, file)).join('');
   run.exportSVGIndex = blocks.length - 1;
+  const copy = async (make, said) => {
+    let link; try { link = await make(); } catch (e) { $('linkNote').textContent = 'The link could not be made.'; return; }
+    state.lastLink = link;
+    try { await navigator.clipboard.writeText(link); $('linkNote').textContent = `Copied: ${said}, ${link.length.toLocaleString('en-US')} characters.` + (link.length > 30000 ? ' That is too long for some programs: share the analysis file instead, or put the matrix on the web and link to it.' : ''); } catch (e) { $('linkNote').innerHTML = `<label for="linkText">Copy this link</label><input type="text" id="linkText" readonly>`; $('linkText').value = link; $('linkText').select(); }
+  };
+  $('linkData').addEventListener('click', () => copy(matrixLink, 'a link with the matrix in it'));
+  if (state.address) $('linkAddress').addEventListener('click', () => copy(async () => addressLink(), 'a link to the file'));
 }
 
 // The matrix as other programs need it: excluded characters dropped and, where a program has no
@@ -1753,8 +1831,8 @@ function matrixFor(run, opt) {
 }
 
 function rScript(run) {
-  const { mx, data, settings } = run, n = mx.taxa.length;
-  const M = matrixFor(run, { repeatWeights: true, extraAsState: true, open: '{', close: '}' });
+  const { mx, data, settings } = run, n = mx.taxa.length, hs = data.hs;
+  const M = matrixFor(run, { repeatWeights: !hs, extraAsState: true, open: '{', close: '}' });
   const labels = mx.taxa.map((_, i) => 't' + (i + 1));
   const trees = run.trees.slice(0, 50);
   const sc = new E.Scorer(data);
@@ -1763,6 +1841,18 @@ function rScript(run) {
   const caveats = [];
   if (naOrdered) caveats.push('Some ordered characters are scored with the inapplicable algorithm. OpenClade counts an extra applicable region once per character; TreeSearch, through TreeTools::Decompose(), counts it once per binary column. Lengths are expected to be larger in TreeSearch for this matrix.');
   if (data.iw && M.orderedCols.length) caveats.push('Under implied weights OpenClade (like TNT) weights an ordered character as one character; TreeSearch weights each binary column of a decomposed character separately. Fits are expected to differ for this matrix.');
+  // hierarchical characters: TreeSearch's CharacterHierarchy(), with the columns numbered as written below
+  let hier = '';
+  if (hs) {
+    const col = new Map(M.cols.map((c, i) => [c, i + 1])), blocks = run.charOpts.hierarchy.filter((b) => col.has(b.c)), under = new Set(blocks.flatMap((b) => b.deps)), by = new Map(blocks.map((b) => [b.c, b]));
+    const write = (b) => 'list(' + b.deps.filter((c) => col.has(c)).map((c) => (by.has(c) ? `"${col.get(c)}" = ${write(by.get(c))}` : col.get(c))).join(', ') + ')';
+    hier = 'CharacterHierarchy(' + blocks.filter((b) => !under.has(b.c)).map((b) => `"${col.get(b.c)}" = ${write(b)}`).join(', ') + ')';
+    caveats.push('This needs a version of TreeSearch with inapplicable = "hsj" (in development for version 2.0 in December 2026). OpenClade reports the least score over all ancestral states, as Hopkins & St John (2021) define it; TreeSearch finds it by a shortcut, so it can report slightly more, never less.');
+    if (blocks.some((b) => b.absent !== '0')) caveats.push('TreeSearch takes state 0 of a controlling character as "absent". Here a controlling character uses another state, so its scores will differ.');
+    if (hs.blocks.some((b) => b.secs.some((x) => data.colChar[x.j] === b.c))) caveats.push('A controlling character has several states besides "absent". OpenClade counts which of them it is as one more dependent character; TreeSearch does not.');
+    if (under.size && blocks.some((b) => under.has(b.c))) caveats.push('Some dependent characters control others. OpenClade gives those a share of the character they depend on; TreeSearch scores them as a block of their own.');
+    if (settings.nWeighted) caveats.push('Character weights are left out here.');
+  }
   if (M.fractional) caveats.push('Some character weights are not whole numbers; TreeSearch has no character weights, so they are left at 1 here and the lengths will differ.');
   const nexus = ['#NEXUS', 'BEGIN DATA;', `  DIMENSIONS NTAX=${n} NCHAR=${M.cols.length};`, `  FORMAT DATATYPE=STANDARD MISSING=? GAP=- SYMBOLS="${M.symbols.join('')}";`, '  MATRIX']
     .concat(labels.map((l, i) => `  ${l} ${M.rows[i]}`)).concat(['  ;', 'END;']);
@@ -1773,7 +1863,7 @@ function rScript(run) {
   return [
     `# Re-scores trees from OpenClade v${VERSION} in TreeSearch (Smith 2023), which uses the Morphy library (Brazeau et al. 2017).`,
     `# Matrix: ${oneLine(state.name)}. Taxa are labelled t1..t${n} in the order: ${oneLine(mx.taxa.slice(0, 4).join(', '))}${n > 4 ? ', …' : ''}`,
-    `# Settings: ${settings.gapMode === 'inapplicable' ? 'gaps as inapplicable' : settings.gapMode === 'missing' ? 'gaps as missing data (written as ?)' : 'gaps as an extra state (written as a state of their own)'}; ${data.iw ? 'implied weights, k = ' + data.iw.k : 'equal weights'}` +
+    `# Settings: ${settings.gapMode === 'inapplicable' ? 'gaps as inapplicable' : settings.gapMode === 'missing' ? 'gaps as missing data (written as ?)' : hs ? 'hierarchical characters (Hopkins & St John 2021), alpha = ' + hs.alpha : 'gaps as an extra state (written as a state of their own)'}; ${data.iw ? 'implied weights, k = ' + data.iw.k : 'equal weights'}` +
       `${M.orderedCols.length ? '; ' + M.orderedCols.length + ' ordered columns' : ''}${settings.nExcluded ? '; excluded characters left out' : ''}${settings.nWeighted ? '; a character of weight w is written w times' : ''}.`,
   ].concat(caveats.map((c) => '# NOTE: ' + c)).concat([
     '# install.packages(c("TreeTools", "TreeSearch"))  # if needed',
@@ -1785,9 +1875,10 @@ function rScript(run) {
     'if (length(ordered)) dat <- Decompose(dat, ordered)',
     'trees <- ape::read.tree(text = c(', trees.map((t) => rs(E.toNewick(t, labels))).join(',\n'), '))',
     'if (inherits(trees, "phylo")) trees <- list(trees)',
-    `treesearch <- vapply(trees, function(tr) TreeLength(tr, dat, concavity = ${data.iw ? data.iw.k : 'Inf'}), double(1))`,
-    `openclade <- c(${expected.map((x) => (data.iw ? x.toFixed(6) : String(x))).join(', ')})`,
-    `result <- data.frame(tree = seq_along(trees), openclade = openclade, treesearch = treesearch, same = abs(openclade - treesearch) < ${data.iw ? '2e-6' : '1e-9'})`,
+    ...(hs ? [`hierarchy <- ${hier}`] : []),
+    `treesearch <- vapply(trees, function(tr) TreeLength(tr, dat, ${hs ? `hierarchy = hierarchy, inapplicable = "hsj", hsj_alpha = ${hs.alpha}` : `concavity = ${data.iw ? data.iw.k : 'Inf'}`}), double(1))`,
+    `openclade <- c(${expected.map((x) => (data.iw || hs ? x.toFixed(6) : String(x))).join(', ')})`,
+    `result <- data.frame(tree = seq_along(trees), openclade = openclade, treesearch = treesearch, same = abs(openclade - treesearch) < ${data.iw || hs ? '2e-6' : '1e-9'})`,
     'print(result)',
     caveats.length ? 'message("See the NOTE lines at the top of this script: the two programs are expected to differ for this analysis.")'
       : 'message(sum(result$same), " of ", nrow(result), " trees: OpenClade and TreeSearch agree")',
@@ -1831,7 +1922,7 @@ function tntScript(run) {
   const ws = new Set(); for (let c = 0; c < mx.nchar; c++) if (data.charIncluded[c] && data.charWeight[c] !== 1) ws.add(data.charWeight[c]);
   for (const w of ws) cc.push(`cc /${w} ${list((c) => data.charIncluded[c] && data.charWeight[c] === w)};`);
   const off = list((c) => !data.charIncluded[c]); if (off) cc.push(`cc ] ${off};`);
-  const note = settings.gapMode === 'missing' ? 'Gaps are read as missing data, as in OpenClade.' : 'Note: TNT reads - as missing data; this OpenClade analysis treated gaps as ' + (settings.gapMode === 'extra' ? 'an extra state' : 'inapplicable') + ', so lengths can differ.';
+  const note = settings.gapMode === 'missing' ? 'Gaps are read as missing data, as in OpenClade.' : 'Note: TNT reads - as missing data; this OpenClade analysis treated gaps as ' + (settings.gapMode === 'extra' ? 'an extra state' : settings.gapMode === 'hierarchical' ? 'part of hierarchical characters (Hopkins & St John 2021)' : 'inapplicable') + ', so lengths can differ.';
   const nCon = run.constraint ? run.constraint.pos.length + run.constraint.neg.length : 0;
   const conNote = nCon ? ` This analysis used ${plural(nCon, 'topological constraint')}, which are not written here; add them with TNT's force and constrain commands before searching.` : '';
   return `mxram 512;\nnstates 32;\n${data.iw ? `piwe=${data.iw.k};\n` : ''}xread\n'Exported from OpenClade v${VERSION}. ${(note + conNote).replace(/'/g, '')}'\n${mx.nchar} ${mx.taxa.length}\n${rows}\n;\n${cc.join('\n')}\nhold 10000;\nrseed ${settings.seed};\nmult = replic ${Math.max(10, settings.maxReps)} tbr hold 10 ratchet;\nbbreak = tbr;\nnelsen *;\ntplot *;\nproc /;\n`;
@@ -1851,20 +1942,21 @@ function buildMethods() {
   if (s.nWeighted) chars.push(`${plural(s.nWeighted, 'character')} carried the weights specified in the data file`);
   const gapText = s.gapMode === 'inapplicable'
     ? `Inapplicable character states were treated using the algorithm of Brazeau, Guillerme & Smith (2019), applied to the ${plural(naChars, 'character')} with three or more inapplicable tokens; gaps in the remaining characters were treated as missing data`
+    : s.gapMode === 'hierarchical' ? `Hierarchical characters were scored as proposed by Hopkins & St John (2021), with a scaling factor α of ${s.alpha}: ${plural(s.nControl, 'controlling character')} and the ${plural(s.nDependent, 'character')} that depend${s.nDependent === 1 ? 's' : ''} on ${s.nControl === 1 ? 'it' : 'them'} (${s.hierarchyText.split(/\n/).filter(Boolean).join('; ')}; “12=0: 13-16” means that characters 13 to 16 do not apply where character 12 has state 0). The score is the minimum over all assignments of states to the internal nodes${s.nLoose ? `. Gaps in ${plural(s.nLoose, 'other character')} were treated as missing data` : ''}`
     : s.gapMode === 'missing' ? 'Gaps (inapplicable states) were treated as missing data' : 'Gaps were treated as an additional character state';
   const orGapCells = run.mx.cells.reduce((a, r) => a + r.filter((c) => Array.isArray(c) && c[0] === '-').length, 0);
   const orGapText = orGapCells && s.gapMode !== 'extra' ? `; ${plural(orGapCells, 'cell')} coded as either a state or a gap ${orGapCells === 1 ? 'was' : 'were'} treated as missing data` : '';
   const wt = d.iw ? `implied weighting (Goloboff, 1993) with concavity constant k = ${d.iw.k}` : 'equal-weights parsimony';
   if (run.kind === 'user') {
-    parts.push(`The ${plural(run.trees.length, 'tree')} in ${run.treeFile} ${run.trees.length === 1 ? 'was' : 'were'} scored against the matrix of ${run.mx.taxa.length} taxa and ${run.mx.nchar} characters${src} under ${wt} in ${cite}, with scoring following MorphyLib/TreeSearch${orGapText ? ' (except as noted below)' : ''}. ${cap(andList(chars))}. ${gapText}${orGapText}.`);
-    parts.push(`The shortest tree had a ${d.iw ? 'fit of ' + fmtScore(run) + ` (${Number.isInteger(run.length) ? run.length : run.length.toFixed(2)} steps)` : 'length of ' + fmtScore(run) + ' steps'} (consistency index ${run.ci.toFixed(3)}, retention index ${run.ri.toFixed(3)}, calculated over characters without inapplicable-algorithm scoring).`);
+    parts.push(`The ${plural(run.trees.length, 'tree')} in ${run.treeFile} ${run.trees.length === 1 ? 'was' : 'were'} scored against the matrix of ${run.mx.taxa.length} taxa and ${run.mx.nchar} characters${src} under ${wt} in ${cite}, ${s.gapMode === 'hierarchical' ? 'as described below' : `with scoring following MorphyLib/TreeSearch${orGapText ? ' (except as noted below)' : ''}`}. ${cap(andList(chars))}. ${gapText}${orGapText}.`);
+    parts.push(`The shortest tree had a ${d.iw ? 'fit of ' + fmtScore(run) + ` (${Number.isInteger(run.length) ? run.length : run.length.toFixed(2)} steps)` : 'length of ' + fmtScore(run) + ' steps'} (consistency index ${run.ci.toFixed(3)}, retention index ${run.ri.toFixed(3)}, calculated ${d.hs ? 'with each character on its own and gaps as missing data' : 'over characters without inapplicable-algorithm scoring'}).`);
   } else {
-    parts.push(`The matrix of ${run.mx.taxa.length} taxa and ${run.mx.nchar} characters${src} was analysed under ${wt} in ${cite}, with scoring following MorphyLib/TreeSearch${orGapText ? ' (except as noted below)' : ''}. ${cap(andList(chars))}${nIncl !== run.mx.nchar ? `, leaving ${nIncl} characters` : ''}. ${gapText}${orGapText}.`);
+    parts.push(`The matrix of ${run.mx.taxa.length} taxa and ${run.mx.nchar} characters${src} was analysed under ${wt} in ${cite}, ${s.gapMode === 'hierarchical' ? 'as described below' : `with scoring following MorphyLib/TreeSearch${orGapText ? ' (except as noted below)' : ''}`}. ${cap(andList(chars))}${nIncl !== run.mx.nchar ? `, leaving ${nIncl} characters` : ''}. ${gapText}${orGapText}.`);
     parts.push(s.outgroupTaxa.length > 1 ? `Trees were rooted on the outgroup (${andList(s.outgroupTaxa)})${s.ingroupMono ? ', and the ingroup was constrained to be monophyletic' : ''}.` : `Trees were rooted on ${s.outgroup}.`);
     const nCon = s.nPos + s.nNeg;
     if (nCon) parts.push(`The search was subject to ${plural(nCon, 'topological constraint')}${s.nPos ? ` (${plural(s.nPos, 'group')} required to be monophyletic${s.nNeg ? `, ${s.nNeg} required not to be` : ''})` : ` (${plural(s.nNeg, 'group')} required not to be monophyletic)`}.`);
     parts.push(`Heuristic searches consisted of independent replicates, each a random addition sequence followed by TBR branch swapping and ${s.ratchetIter} rounds alternating the parsimony ratchet (Nixon, 1999) and tree drifting (Goloboff, 1999)${run.mx.taxa.length > 60 ? `, each round confined in turn to ${run.mx.taxa.length > 100 ? Math.floor(run.mx.taxa.length / 8) : 5} random sets of ${run.mx.taxa.length > 100 ? 100 : 60} neighbouring branches (comparable to the sectorial searches of Goloboff, 1999) and scored on the whole tree` : ''}. The results of the first ${s.minReps} replicates were combined by tree fusing (Goloboff, 1999), and TBR swapping was applied to all optimal trees to collect equally parsimonious topologies (up to ${s.maxTrees} trees). Replicates were added until the best ${d.iw ? 'fit' : 'length'} had been found independently at least ${s.hits} times (minimum ${s.minReps}, maximum ${s.maxReps} replicates; random seed ${s.seed}); ${run.hits != null ? `it was found in ${run.hits} of the ${run.reps} replicates used` : 'the search was stopped by hand'}. To find further islands of optimal trees, trees from random replicates, optimal or not, were then combined by tree fusing and searched again with up to 10 rounds of ratchet and drifting${run.rounds ? ` (${run.rounds} times)` : ''}, until at least ${s.mix} consecutive attempts, and at least half of all attempts, had yielded no new optimal tree.`);
-    parts.push(`The analysis recovered ${run.trees.length}${run.trees.length >= s.maxTrees ? ' or more' : ''} most parsimonious tree${run.trees.length === 1 ? '' : 's'}${s.collapse ? ' (trees identical once branches without support were collapsed, rule 1 of TNT, counted once)' : ''} ${d.iw ? `with a fit of ${fmtScore(run)} (${Number.isInteger(run.length) ? run.length : run.length.toFixed(2)} steps)` : `of length ${fmtScore(run)} steps`} (consistency index ${run.ci.toFixed(3)}, retention index ${run.ri.toFixed(3)}, calculated over characters without inapplicable-algorithm scoring)${run.col.length !== run.trees.length ? `; ${run.col.length} distinct tree${run.col.length === 1 ? ' remains' : 's remain'} when branches with a minimum length of zero are collapsed` : ''}.`);
+    parts.push(`The analysis recovered ${run.trees.length}${run.trees.length >= s.maxTrees ? ' or more' : ''} most parsimonious tree${run.trees.length === 1 ? '' : 's'}${s.collapse ? ' (trees identical once branches without support were collapsed, rule 1 of TNT, counted once)' : ''} ${d.iw ? `with a fit of ${fmtScore(run)} (${Number.isInteger(run.length) ? run.length : run.length.toFixed(2)} steps)` : `of length ${fmtScore(run)} steps`} (consistency index ${run.ci.toFixed(3)}, retention index ${run.ri.toFixed(3)}, calculated ${d.hs ? 'with each character on its own and gaps as missing data' : 'over characters without inapplicable-algorithm scoring'})${run.col.length !== run.trees.length ? `; ${run.col.length} distinct tree${run.col.length === 1 ? ' remains' : 's remain'} when branches with a minimum length of zero are collapsed` : ''}.`);
     if (run.support) parts.push(`Clade support was assessed with ${run.support.replicates} ${run.support.method} replicates${run.support.method === 'jackknife' ? ' (character deletion probability e⁻¹ ≈ 0.37)' : ''}, each analysed with a random addition sequence followed by TBR branch swapping.`);
     if (run.bremer) parts.push(`Bremer support (Bremer, 1994) was estimated for each clade of the strict consensus by searching, under a converse constraint, for the best tree lacking that clade (${INTENSITY[s.intensity].bremer.reps} starting point${INTENSITY[s.intensity].bremer.reps === 1 ? '' : 's'} per clade, the first being the best neighbour of an optimal tree); values are upper bounds, as the searches are heuristic.`);
     if (run.trees.length > 1) parts.push('Results were summarised as strict and majority-rule consensus trees.');
@@ -2104,14 +2196,107 @@ window.addEventListener('resize', markMore);
 setupEl.addEventListener('toggle', markMore, true);
 if (window.ResizeObserver) new ResizeObserver(markMore).observe(setupEl.firstElementChild);
 
+/* ---------- links that open a matrix ---------- */
+// #matrix=<address>&gap=...&run=1   a matrix file on the web, with the settings that differ from the defaults
+// #a=<data>&run=1                   the matrix and settings themselves, compressed. What follows # is never sent to a server.
+const LINK_MAX = 20e6; // characters of a matrix file
+const LINK_KEYS = ['gap', 'wt', 'int', 'outgroup', 'outgroupMore'].concat(FORM_FIELDS, FORM_CHECKS).filter((k) => k !== 'cores'); // the number of cores is each reader's own
+function rawAddress(u) { // the address of the file itself, for pages that only show it
+  let m = u.match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+?)(?:[?#].*)?$/);
+  if (m) return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}`;
+  m = u.match(/^https:\/\/zenodo\.org\/records?\/(\d+)\/files\/([^?#]+)/);
+  if (m) return `https://zenodo.org/api/records/${m[1]}/files/${m[2]}/content`;
+  return u;
+}
+function linkProblem(html) { $('dataInfo').innerHTML = `<div class="msgs"><div class="msg err">${html}</div></div>`; $('resWhat').textContent = 'The link could not be opened. See step 1 for what went wrong.'; }
+// form: settings from the link, applied on top of those that the matrix brings
+function takeLinked(text, name, citation, form, run) {
+  $('sample').value = ''; $('welcome').hidden = true; state.example = false;
+  if (/^\s*\{/.test(text) && /openclade-analysis/.test(text.slice(0, 400))) { loadAnalysisFile(text, name); return; }
+  if (!loadText(text, name, citation)) return;
+  if (form) {
+    const base = formSnapshot();
+    for (const k of LINK_KEYS) if (form[k] !== undefined) base[k] = form[k];
+    try { applyForm(base); } catch (e) { $('dataInfo').insertAdjacentHTML('beforeend', '<div class="msg warn">The settings in this link could not all be read; check them before running.</div>'); }
+  }
+  if (run) startRun();
+}
+async function openAddress(address, form, run) {
+  const turn = ++linkTurn;
+  let url; try { url = new URL(rawAddress(String(address).trim())); } catch (e) { url = null; }
+  if (!url || !(url.protocol === 'https:' || (url.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(url.hostname)))) { linkProblem('Give a full web address that starts with https://.'); return; }
+  $('dataInfo').innerHTML = `<div class="msg">Opening the matrix from ${esc(url.hostname)}…</div>`;
+  let text;
+  try {
+    const res = await fetch(url.href, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (turn !== linkTurn) return;
+    if (!res.ok) { linkProblem(`${esc(url.hostname)} answered “${res.status}${res.statusText ? ' ' + esc(res.statusText) : ''}”: there is no file at this address, or it is not public.`); return; }
+    if (+(res.headers.get('content-length') || 0) > LINK_MAX) { linkProblem('This file is too large to be a matrix.'); return; }
+    text = await res.text();
+  } catch (e) {
+    if (turn === linkTurn) linkProblem(`Could not read the file from ${esc(url.hostname)}. The site may not let other pages read its files. <a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">Download it</a> and drop it here instead.`);
+    return;
+  }
+  if (turn !== linkTurn) return;
+  if (text.length > LINK_MAX) { linkProblem('This file is too large to be a matrix.'); return; }
+  if (/^\s*<(!doctype|html)/i.test(text)) { linkProblem(`This address is a web page, not a matrix file. Use the address of the file itself, often a “Raw” or “Download” link.`); return; }
+  let name = url.pathname.replace(/\/content$/, '').split('/').pop() || 'matrix'; try { name = decodeURIComponent(name); } catch (e) { /* keep as written */ }
+  takeLinked(text, name, '', form, run);
+  if (state.mx) state.address = String(address).trim();
+}
+const b64 = (bytes) => { let t = ''; for (let i = 0; i < bytes.length; i += 8192) t += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64 = (t) => { const x = atob(t.replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) a[i] = x.charCodeAt(i); return a; };
+async function through(bytes, stream) { // runs bytes through a (de)compression stream, up to LINK_MAX
+  const w = stream.writable.getWriter(), r = stream.readable.getReader(), parts = []; let n = 0;
+  const wrote = w.write(bytes).then(() => w.close()); wrote.catch(() => {});
+  for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > LINK_MAX * 2) { r.cancel().catch(() => {}); throw new Error('too large'); } parts.push(value); }
+  const out = new Uint8Array(n); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+const pageAddress = () => (/^https?:$/.test(location.protocol) ? location.href.split('#')[0] : '{{SITE}}');
+async function matrixLink() { // the matrix and the settings of the form, in the link itself
+  const form = formSnapshot(), f = {}; for (const k of LINK_KEYS) f[k] = form[k];
+  const bytes = new TextEncoder().encode(JSON.stringify({ name: state.name, citation: state.citation, text: state.text, form: f }));
+  const z = window.CompressionStream ? 'z' + b64(await through(bytes, new CompressionStream('gzip'))) : 'u' + b64(bytes);
+  return pageAddress() + '#a=' + z + '&run=1';
+}
+function addressLink() { // the address of the matrix, and the settings that differ from those the matrix brings
+  const now = formSnapshot(), q = [];
+  for (const k of LINK_KEYS) { const v = Array.isArray(now[k]) ? now[k].join('\n') : String(now[k]), v0 = Array.isArray(state.form0[k]) ? state.form0[k].join('\n') : String(state.form0[k]); if (v !== v0) q.push(k + '=' + encodeURIComponent(v)); }
+  return pageAddress() + '#matrix=' + encodeURIComponent(state.address).replace(/%2F/g, '/').replace(/%3A/g, ':') + (q.length ? '&' + q.join('&') : '') + '&run=1';
+}
+async function openHash() { // true if the address of this page holds a link
+  const q = new URLSearchParams(location.hash.replace(/^#/, '')), run = q.get('run') === '1';
+  if (q.get('matrix')) {
+    const form = {}; for (const k of LINK_KEYS) if (q.has(k)) form[k] = k === 'outgroupMore' ? q.get(k).split('\n') : FORM_CHECKS.includes(k) ? q.get(k) === 'true' : q.get(k);
+    await openAddress(q.get('matrix'), form, run); return;
+  }
+  const turn = ++linkTurn; let rec = null;
+  try {
+    const a = q.get('a'), bytes = unb64(a.slice(1));
+    rec = JSON.parse(new TextDecoder().decode(a[0] === 'z' ? await through(bytes, new DecompressionStream('gzip')) : bytes));
+    if (typeof rec.text !== 'string') rec = null;
+  } catch (e) { rec = null; }
+  if (turn !== linkTurn) return;
+  if (!rec) { linkProblem('This link is incomplete or damaged. Links that hold a matrix are long, and some programs cut them off.'); return; }
+  takeLinked(rec.text, String(rec.name || 'matrix'), String(rec.citation || ''), rec.form && typeof rec.form === 'object' ? rec.form : null, run);
+}
+const hasLink = () => /^#(?:.*&)?(matrix|a)=./.test(location.hash);
+$('loadUrl').addEventListener('click', () => openAddress($('url').value, null, false));
+$('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loadUrl').click(); });
+window.addEventListener('hashchange', () => { if (hasLink()) openHash(); });
+
 /* ---------- start with an example ---------- */
 fillSamples(); updateHints();
 $('cores').value = Math.min(8, CORES >= 4 ? CORES - 1 : Math.max(1, CORES));
-$('sample').value = '0';
-loadText(SAMPLES[0].text, SAMPLES[0].label, SAMPLES[0].citation);
 $('reps').value = 100;
-state.started = true; state.example = true;
-$('welcome').hidden = store.get('welcomeDismissed') === '1';
-startRun();
+state.started = true;
+if (hasLink()) { $('welcome').hidden = true; openHash(); } else {
+  $('sample').value = '0';
+  loadText(SAMPLES[0].text, SAMPLES[0].label, SAMPLES[0].citation);
+  state.example = true;
+  $('welcome').hidden = store.get('welcomeDismissed') === '1';
+  startRun();
+}
 })();
 </script>
