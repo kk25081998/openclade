@@ -355,6 +355,7 @@
     // TNT data may be in blocks introduced by &[...]
     const chunks = body.split(/&\s*\[[^\]]*\]|&/);
     const multiBlock = chunks.length > 1;
+    let commands = null; // everything after the matrix
     for (const chunk of chunks) {
       let i = 0;
       while (i < chunk.length) {
@@ -380,10 +381,12 @@
             row.push(cell); i = k;
           }
         }
+        // older files may have no ';' after the matrix: once every row is full, look for a command
+        if (!multiBlock && taxa.length === ntax && row.length === nchar && /^\s*(ccode|cc|cnames|costs?|tread|proc(edure)?|piwe|outgroup|[xat]group|blocks?|nstates|hold|x?mult|log|quit|zzz)(?![\w.])/i.test(chunk.slice(i))) { commands = chunk.slice(i) + (end >= 0 ? s.slice(end) : ''); break; }
       }
     }
     const res = finalise(taxa, cells, nchar, ntax, fmt, null, null, warnings, errors, 'TNT');
-    applyTntSettings(text, res);
+    applyTntSettings(text, res, commands);
     return res;
   }
 
@@ -528,12 +531,12 @@
   }
   // TNT: ccode (+ additive, - non-additive, [ active, ] inactive, /N weight; characters
   // are numbered from 0, "a.b" is a range, "." is every character) and piwe (implied weighting).
-  function applyTntSettings(text, mx) {
+  function applyTntSettings(text, mx, commands) {
     const nc = mx.nchar, st = mx.settings;
     const ordered = new Array(nc).fill(false), weights = new Array(nc).fill(1), excluded = new Array(nc).fill(false);
     const xr = text.search(/\bxread\b/i);
     const tail = text.slice(xr);
-    const afterMatrix = tail.slice(tail.indexOf(';') + 1);
+    const afterMatrix = commands !== null && commands !== undefined ? commands : tail.slice(tail.indexOf(';') + 1);
     const beforeMatrix = text.slice(0, xr);
     // "ccode + 1 2;" and "cc+1 2;" are both accepted
     for (const m of afterMatrix.matchAll(/(?:^|[\s;])(?:ccode|cc)(?=[\s+\-\[\]\/(])([^;]*);/gi)) {

@@ -199,5 +199,11 @@ check('colour inapplicable at root region', E.setToStates(rec2[tt.root], d2).joi
   check('guide example: tree X / tree Y lengths are 3/4, 3/3, 4/5', got === '3/4 3/3 4/5', got);
 }
 
+{ // older TNT files (such as TNT's own Zilla example) have no ';' between the matrix and the next command
+  const old = P.parseMatrix("xread 'old style' 4 4\nA 0[01]10\nB 0110\nC 1101\nD 1100\n\nccode\n /2-[0 /1+[1\n ]3 ;\nproc/;\n");
+  check("TNT: matrix without a closing ';'", old.taxa.join() === 'A,B,C,D' && old.nchar === 4 && !old.errors.length && old.cells[0][1].length === 2, [old.taxa, old.errors]);
+  check("TNT: ccode after such a matrix is applied", JSON.stringify([old.ordered, old.weights, old.excluded]) === '[[false,true,false,false],[2,1,1,1],[false,false,false,true]]', [old.ordered, old.weights, old.excluded]);
+}
+
 console.log(`${pass}/${pass + fail} unit tests passed`);
 process.exit(fail ? 1 : 0);

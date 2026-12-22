@@ -74,7 +74,7 @@ static inline void copyTree(Tree a, const int *b) { memcpy(a, b, sizeof(int) * (
 /* ---- work space ---- */
 static V *D, *U, *X, *ND, *XS;
 static V *bD1, *bU1, *bD2, *bAC, *bSt, *nD1, *nU1, *nD2, *nAC, *nSt, *FN, *FK;
-static V *dMask; /* step mask of each node */
+static V *dMask, *qp; /* step mask of each node; rounded costs of the columns for one clip */
 static int *stk, *preA, *preB, *preC, *eM, *eS, *perm;
 static int *gCnt, *gBase, *gTmp, *gTouch, *gBaseNA, *gDelta, *gMark;
 static double *jw, *gE0;
@@ -201,51 +201,79 @@ static double naBase(const int *t) {
   else if (planes) bTot = (double)tot;
   return bTot;
 }
-/* the same for a rearranged tree, recomputing only nodes whose inputs changed */
-static unsigned char *sd, *c1, *cu, *c2; static const V **p1, **pu, **p2, **pa;
-static double naDelta(const int *t) {
-  int root = ROOT(t), c = order(t, root, preA);
-  if (root != ROOT(bT)) return naBase(t);
-  for (int i = c - 1; i >= 0; i--) {
-    int v = preA[i]; c1[v] = cu[v] = c2[v] = sd[v] = 0;
-    p1[v] = KROW(bD1, v); pu[v] = KROW(bU1, v); p2[v] = KROW(bD2, v); pa[v] = BROW(bAC, v);
-    if (v < n) continue;
-    int l = L(t, v), r = R(t, v), bl = L(bT, v), br = R(bT, v);
-    sd[v] = !((l == bl && r == br) || (l == br && r == bl));
+/* The same for a rearranged tree: subtree s of bT cut below g, rerooted on the edge above q and joined again
+ * through node p (p is the root when s was all of the tree but tip 0; then g < 0). Visits only the nodes
+ * on the paths from the changed places to the root, and below them only as far as something changes.
+ * p1, pu, p2, pa point at each node's rows, which are those of bT except during a call. */
+static unsigned char *sd, *c1, *cu, *c2, *onC; static const V **p1, **pu, **p2, **pa;
+static int *chn, *ordV;
+static void naRows(void) { for (int v = 0; v < m; v++) { p1[v] = KROW(bD1, v); pu[v] = KROW(bU1, v); p2[v] = KROW(bD2, v); pa[v] = BROW(bAC, v); } }
+static inline void upNode(const int *t, int v, int pch) {
+  int p = P(t, v);
+  if (v >= n) {
+    int l = L(t, v), r = R(t, v);
+    if (sd[v] | pch | c1[v] | c1[l] | c1[r] | cu[p]) { V *o = KROW(nU1, v); passUp(o, p1[v], p1[l], p1[r], pu[p]); if (differ(o, pu[v], kRow)) { cu[v] = 1; pu[v] = o; } }
+  } else if (pch | cu[p]) {
+    V *o = KROW(nD2, v), *ac = BROW(nAC, v); passTip(o, ac, p1[v], pu[p]);
+    if (differ(o, p2[v], kRow) | differ(ac, pa[v], kb)) { c2[v] = 1; p2[v] = o; pa[v] = ac; }
+  }
+}
+static double naDelta(const int *t, int s, int p, int g, int q) {
+  int root = ROOT(t), k = 0, z = 0;
+  /* chn: every node with a changed place below it (or at it), children before parents */
+  if (q != s) { /* the nodes between q and s, turned round by the rerooting */
+    int i = 0; for (int v = P(bT, q); v != s; v = P(bT, v)) { chn[k++] = v; sd[v] = 1; }
+    for (int j = k - 1; i < j; i++, j--) { int x = chn[i]; chn[i] = chn[j]; chn[j] = x; }
+    chn[k++] = s; sd[s] = 1;
+  }
+  if (g < 0) chn[k++] = root;
+  else {
+    sd[p] = 1; sd[g] = 1; sd[P(t, p)] = 1;
+    for (int v = g; v >= 0; v = P(t, v)) onC[v] = 2;
+    int v = p; for (; onC[v] != 2; v = P(t, v)) chn[k++] = v;
+    for (int w = g; w != v; w = P(t, w)) { chn[k++] = w; onC[w] = 0; }
+    for (; v >= 0; v = P(t, v)) { chn[k++] = v; onC[v] = 0; }
+  }
+  for (int i = 0; i < k; i++) onC[chn[i]] = 1;
+  for (int i = 0; i < k; i++) {
+    int v = chn[i], l = L(t, v), r = R(t, v);
     if (sd[v] | c1[l] | c1[r]) { V *o = KROW(nD1, v); pass1(o, p1[l], p1[r], v == root); if (differ(o, p1[v], kRow)) { c1[v] = 1; p1[v] = o; } }
   }
-  if (c1[root]) { cu[root] = 1; pu[root] = p1[root]; }
-  for (int i = 1; i < c; i++) {
-    int v = preA[i], p = P(t, v), pch = p != P(bT, v);
-    if (v >= n) {
-      int l = L(t, v), r = R(t, v);
-      if (sd[v] | pch | c1[v] | c1[l] | c1[r] | cu[p]) { V *o = KROW(nU1, v); passUp(o, p1[v], p1[l], p1[r], pu[p]); if (differ(o, pu[v], kRow)) { cu[v] = 1; pu[v] = o; } }
-    } else if (pch | cu[p]) {
-      V *o = KROW(nD2, v), *ac = BROW(nAC, v); passTip(o, ac, p1[v], pu[p]);
-      if (differ(o, p2[v], kRow) | differ(ac, pa[v], kb)) { c2[v] = 1; p2[v] = o; pa[v] = ac; }
+  for (int i = k - 1; i >= 0; i--) {
+    int v = chn[i]; ordV[z++] = v;
+    if (v == root) { if (c1[root]) { cu[root] = 1; pu[root] = p1[root]; } } else upNode(t, v, P(t, v) != P(bT, v));
+    for (int h = 0; h < 2; h++) { /* branches off the path */
+      int c = h ? R(t, v) : L(t, v), pch = P(bT, c) != v, d = 0;
+      if (onC[c] || !(pch | cu[v])) continue;
+      stk[d++] = c;
+      while (d) {
+        int x = stk[--d]; ordV[z++] = x; upNode(t, x, pch); pch = 0;
+        if (x >= n && cu[x]) { stk[d++] = L(t, x); stk[d++] = R(t, x); }
+      }
     }
   }
   double tot = bTot; long dl = 0; nTouch = 0;
-  for (int i = c - 1; i >= 0; i--) {
-    int v = preA[i]; if (v < n) continue;
+  for (int i = z - 1; i >= 0; i--) {
+    int v = ordV[i]; if (v < n) continue;
     int l = L(t, v), r = R(t, v);
     if (!(sd[v] | cu[v] | c2[l] | c2[r])) continue;
     V *o = KROW(nD2, v), *ac = BROW(nAC, v), *st = BROW(nSt, v); const V *os = BROW(bSt, v);
     pass2(o, ac, st, pu[v], p2[l], p2[r], pa[l], pa[r]);
-    for (int q = 0; q < kb; q++) {
-      V add = st[q] & ~os[q], sub = os[q] & ~st[q];
+    for (int b = 0; b < kb; b++) {
+      V add = st[b] & ~os[b], sub = os[b] & ~st[b];
       if (iw) {
         for (int h = 0; h < 2; h++) {
-          u64 x = add[h]; while (x) { int g = kg[q * 128 + h * 64 + __builtin_ctzll(x)]; if (!gMark[g]) { gMark[g] = 1; gTouch[nTouch++] = g; } gDelta[g]++; x &= x - 1; }
-          x = sub[h]; while (x) { int g = kg[q * 128 + h * 64 + __builtin_ctzll(x)]; if (!gMark[g]) { gMark[g] = 1; gTouch[nTouch++] = g; } gDelta[g]--; x &= x - 1; }
+          u64 x = add[h]; while (x) { int w = kg[b * 128 + h * 64 + __builtin_ctzll(x)]; if (!gMark[w]) { gMark[w] = 1; gTouch[nTouch++] = w; } gDelta[w]++; x &= x - 1; }
+          x = sub[h]; while (x) { int w = kg[b * 128 + h * 64 + __builtin_ctzll(x)]; if (!gMark[w]) { gMark[w] = 1; gTouch[nTouch++] = w; } gDelta[w]--; x &= x - 1; }
         }
-      } else if (planes) dl += planeCost(add, kwp + q * NWP) - planeCost(sub, kwp + q * NWP);
-      else tot += maskCost(add, kwt + q * 128) - maskCost(sub, kwt + q * 128);
+      } else if (planes) dl += planeCost(add, kwp + b * NWP) - planeCost(sub, kwp + b * NWP);
+      else tot += maskCost(add, kwt + b * 128) - maskCost(sub, kwt + b * 128);
     }
     if (differ(o, p2[v], kRow) | differ(ac, pa[v], kb)) { c2[v] = 1; p2[v] = o; pa[v] = ac; }
   }
-  if (iw) for (int i = 0; i < nTouch; i++) { int g = gTouch[i]; gMark[g] = 0; if (gDelta[g]) { int e = gBaseNA[g] - gMin[g]; tot += gW[g] * (Fv(e + gDelta[g]) - Fv(e)); gDelta[g] = 0; } }
+  if (iw) for (int i = 0; i < nTouch; i++) { int w = gTouch[i]; gMark[w] = 0; if (gDelta[w]) { int e = gBaseNA[w] - gMin[w]; tot += gW[w] * (Fv(e + gDelta[w]) - Fv(e)); gDelta[w] = 0; } }
   else if (planes) tot += (double)dl;
+  for (int i = 0; i < z; i++) { int v = ordV[i]; sd[v] = c1[v] = cu[v] = c2[v] = onC[v] = 0; p1[v] = KROW(bD1, v); pu[v] = KROW(bU1, v); p2[v] = KROW(bD2, v); pa[v] = BROW(bAC, v); }
   return tot;
 }
 
@@ -349,7 +377,7 @@ static double slack;         /* < 0: exact. Otherwise candidates whose screen is
 #define DRIFT 2
 #define SCAN 3
 static void emitEqual(const int *t);
-static double unitCost;
+static double unitCost, wSlack = -1; /* wSlack: the slack to use inside a replicate */
 
 /* All rearrangements of one clipped subtree s of tree t (SPR, or TBR with every rerooting of s).
  * mode 0: finds the best tree with a score below cur; copies it to bestT and returns its score.
@@ -426,9 +454,21 @@ static double clip(int s, double cur, int tbr, int mode, int *moved) {
   }
   double lbMax = lim;
   if (slack >= 0 && kb && !fastMode && mode == 0) { double c = curScreen + slack; if (c < lbMax) lbMax = c; }
+  if (slack >= 0 && kb && !fastMode && mode == DRIFT) { double c = curScreen + slack + 3 * unitCost; if (c < lbMax) lbMax = c; }
   if (keepSlack >= 0 && kb && mode == KEEP) { double c = curScreen + keepSlack; if (c < lbMax) lbMax = c; }
   const int cut = slack >= 0 && kb && !fastMode && mode == 0 && lbMax < lim;
   long ilim = 0, ibase = 0; if (planes && !iw) { ibase = (long)base; ilim = (long)lbMax; }
+  else { /* costs rounded down to 8-bit integers, as bit planes: a quick lower bound of the screen */
+    double top = 0;
+    for (int b = 0; b < nb * 128; b++) if (valid[b >> 7][b >> 6 & 1] >> (b & 63) & 1) { double w = iw ? jw[sg[b]] : sw[b]; if (w > top) top = w; }
+    double qu = top > 0 ? top / 255.5 : 1; ilim = (long)((lbMax - base) / qu + 1e-6);
+    memset(qp, 0, sizeof(V) * (size_t)nb * 8);
+    for (int b = 0; b < nb * 128; b++) {
+      int q = b >> 7, h = b >> 6 & 1; u64 bit = 1ULL << (b & 63);
+      if (!(valid[q][h] & bit) || (iw && (multiS[q][h] & bit))) continue; /* columns of ordered characters share one cost: left out here */
+      for (int z = 0, w = (int)((iw ? jw[sg[b]] : sw[b]) / qu); w; z++, w >>= 1) if (w & 1) qp[q * 8 + z][h] |= bit;
+    }
+  }
   for (int iq = 0; iq < nq; iq++) {
     const V *a = iq ? ROW(X, eS[iq]) : XS;
     for (int i = 0; i < ne; i++) {
@@ -441,6 +481,14 @@ static double clip(int s, double cur, int tbr, int mode, int *moved) {
         if (x > ilim || (x == ilim && !incl && !cut)) continue;
         lb = (double)x;
       } else {
+        long x = 0;
+        for (int q = 0; q < nb; q++) {
+          int f = bo[q], np = bp[q]; V an = ZERO; for (int z = 0; z < np; z++) an |= a[f + z] & b[f + z];
+          V st = ~an & valid[q]; const V *w = qp + q * 8;
+          for (int z = 0; z < 8; z++) x += (long)pc(st & w[z]) << z;
+          if (x > ilim) break;
+        }
+        if (x > ilim) continue;
         lb = base; int nt = 0;
         for (int q = 0; q < nb; q++) {
           int f = bo[q], np = bp[q]; V an = ZERO; for (int z = 0; z < np; z++) an |= a[f + z] & b[f + z];
@@ -482,7 +530,7 @@ static double clip(int s, double cur, int tbr, int mode, int *moved) {
         else if (planes) sc += planeCost(st, wp + q * NWP); else sc += maskCost(st, sw + q * 128);
       }
       for (int z = 0; z < nt; z++) { int g = gTouch[z]; sc += gW[g] * Fv(gCnt[g] + gTmp[g] - gMin[g]) - gE0[g]; gTmp[g] = 0; }
-      sc += naDelta(wT);
+      sc += naDelta(wT, s, p, whole ? -1 : P(t, p), cand[i].q);
     }
     if (mode == KEEP) {
       if (sc < cur - tol) { copyTree(bestT, wT); *moved = 1; return sc; }
@@ -512,7 +560,6 @@ static double climbT(double cur, int tbr) {
   }
   return cur;
 }
-static double wSlack = -1;
 /* With slack >= 0 the climb first skips rearrangements whose screen is clearly worse, then finishes exactly. */
 static double climbS(double cur, int tbr) { /* the skipping climb alone */
   if (!kb || wSlack < 0) return climbT(cur, tbr);
@@ -552,17 +599,17 @@ static void perturbT(int tbr) {
 }
 /* tree drifting (Goloboff 1999, simplified): equal trees always taken, slightly worse ones sometimes */
 static double driftT(double cur, int moves) {
-  int k = nodeList(perm), mv, done = 0;
+  int k = nodeList(perm), mv, done = 0; slack = wSlack;
   for (int rounds = 0; rounds < 4 * moves && done < moves; rounds++) {
     shuffle(perm, k); int any1 = 0;
     for (int i = 0; i < k && done < moves; i++) {
-      if (stopNow(1, cur)) return cur;
+      if (stopNow(1, cur)) { slack = -1; return cur; }
       double s = clip(perm[i], cur, 0, DRIFT, &mv);
       if (mv) { cur = s; take(); done++; any1 = 1; }
     }
     if (!any1) break;
   }
-  return cur;
+  slack = -1; return cur;
 }
 EXPORT(drift) double drift(int moves) { double cur = scoreTree(T); changed(); return driftT(cur, moves); }
 
@@ -802,7 +849,8 @@ EXPORT(replicate) double replicate(int iters, int driftOn, int tbrPert) {
   if (wagner() < 0) return -1;
   if (kb) { fastMode = 1; downAll(); climbT(curScreen, 1); fastMode = 0; changed(); }
   double cur = scoreTree(T); changed(); cur = improveT(climbS(cur, 1), iters, driftOn, tbrPert, -1);
-  return kb && wSlack >= 0 ? climbT(cur, 1) : cur; /* the result is always a true TBR optimum */
+  if (kb && wSlack >= 0) { slack = keepSlack; cur = climbT(cur, 1); slack = -1; } /* skips only what is very unlikely to be better */
+  return cur;
 }
 /* The same from the current tree, which must be allowed by the constraints, until `target` is reached. */
 EXPORT(improve) double improve(int iters, double target) {
@@ -893,14 +941,15 @@ EXPORT(init) void init(const int *hdr, const int *cols, const int *tips, const d
     }
   }
   if (!rowLen) rowLen = 1; if (!kRow) kRow = 1;
-  D = NEWV(m * rl); U = NEWV(m * rl); X = NEWV(m * rl); ND = NEWV(m * rl); FN = NEWV(m * rl); XS = NEWV(rl); dMask = NEWV(m * n1);
+  D = NEWV(m * rl); U = NEWV(m * rl); X = NEWV(m * rl); ND = NEWV(m * rl); FN = NEWV(m * rl); XS = NEWV(rl); dMask = NEWV(m * n1); qp = NEWV(n1 * 8);
   bD1 = NEWV(m * kr); bU1 = NEWV(m * kr); bD2 = NEWV(m * kr); nD1 = NEWV(m * kr); nU1 = NEWV(m * kr); nD2 = NEWV(m * kr); FK = NEWV(m * kr);
   bAC = NEWV(m * k1); nAC = NEWV(m * k1); bSt = NEWV(m * k1); nSt = NEWV(m * k1);
   for (int t = 0; t < n; t++) { memcpy(ROW(D, t), tipS + (size_t)t * rl, sizeof(V) * (size_t)rl); memcpy(KROW(bD1, t), tipK + (size_t)t * kr, sizeof(V) * (size_t)kr); }
   stk = NEWI(2 * m); preA = NEWI(m); preB = NEWI(m); preC = NEWI(m); eM = NEWI(m); eS = NEWI(m); perm = NEWI(m); ordA = NEWI(n); edgeC = NEWD(m); idStk = NEWI(m);
   cntA = NEWI(m); sizA = NEWI(m); szA = NEWI(m); szB = NEWI(m); present = (unsigned char *)NEWI(n); supA = (unsigned char *)NEWI(m);
-  sd = (unsigned char *)NEWI(m); c1 = (unsigned char *)NEWI(m); cu = (unsigned char *)NEWI(m); c2 = (unsigned char *)NEWI(m);
-  p1 = (const V **)NEWD(m); pu = (const V **)NEWD(m); p2 = (const V **)NEWD(m); pa = (const V **)NEWD(m);
+  sd = (unsigned char *)NEWI(m); c1 = (unsigned char *)NEWI(m); cu = (unsigned char *)NEWI(m); c2 = (unsigned char *)NEWI(m); onC = (unsigned char *)NEWI(m);
+  chn = NEWI(m); ordV = NEWI(m);
+  p1 = (const V **)NEWD(m); pu = (const V **)NEWD(m); p2 = (const V **)NEWD(m); pa = (const V **)NEWD(m); naRows();
   gCnt = NEWI(ng + 1); gBase = NEWI(ng + 1); gBaseNA = NEWI(ng + 1); gTmp = NEWI(ng + 1); gDelta = NEWI(ng + 1); gMark = NEWI(ng + 1); gTouch = NEWI(4 * ng + 4); jw = NEWD(ng + 1); gE0 = NEWD(ng + 1);
   T = NEWI(treeInts); bT = NEWI(treeInts); wT = NEWI(treeInts); cT = NEWI(treeInts); bestT = NEWI(treeInts); saveT = NEWI(treeInts); repT = NEWI(treeInts);
   zob = (u64 *)NEWD(n); hA = (u64 *)NEWD(m); hB = (u64 *)NEWD(m); shA = (u64 *)NEWD(m); shB = (u64 *)NEWD(m);
