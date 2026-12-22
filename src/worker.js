@@ -3,10 +3,11 @@
  * Messages in:  {cmd:'init', mx, gapMode, charOpts, constraint, slack}, then
  *   {cmd:'rep', index, seed, ratchetIter, collapse, timeLeft}       one independent search replicate
  *   {cmd:'fuse', trees, timeLeft}                                   exchange clades between trees
+ *   {cmd:'mix', id, from, to, best, pool?, seed, collapse, timeLeft}  search from mixtures of replicate trees
  *   {cmd:'expand', ids, epoch, trees, best, collapse, timeLeft}     equally good trees one TBR move away
  *   {cmd:'resample', indices, method, seed, timeLeft}
- *   {cmd:'bremer', clades, indices, startTrees, reps, ratchetIter, seed, timeLeft}
- * Messages out: rep, fused, expanded, snap, sprogress, support, bprogress, bremer, error.
+ *   {cmd:'bremer', clades, indices, known, startTrees, reps, ratchetIter, seed, timeLeft}
+ * Messages out: rep, fused, mixed, expanded, snap, sprogress, support, bprogress, bremer, error.
  * Trees travel in compact form (kernel.js encodeTree). License: GPL-3.0-or-later */
 (function (root) {
   'use strict';
@@ -45,6 +46,27 @@
         if (s < before && !x.aborted()) s = x.climb(1);
         const cut = !!x.aborted();
         post({ type: 'fused', score: x.score(), key: ker.key(msg.collapse), tree: ker.code(), timedOut: cut });
+      } else if (msg.cmd === 'mix') {
+        if (msg.pool) st.mix = { id: msg.id, pool: msg.pool }; // sent once per mixing stage
+        const target = msg.best + data.tieTol, all = st.mix.pool.map((r) => r.tree), results = []; let cut = false;
+        const misses = st.mix.pool.filter((r) => r.score > target).map((r) => r.tree);
+        for (let i = msg.from; i < msg.to && !cut; i++) {
+          // Three kinds of round, in turn: start from a near miss and mix in any trees; use near misses
+          // only, with a longer search; start from any tree and always rearrange it. Without enough
+          // near misses, all rounds are of the third kind.
+          const kind = misses.length < 10 ? 2 : i % 3, donors = kind === 1 ? misses : all, starts = kind === 2 ? all : misses;
+          const at = st.mix.id * 1000003 + i, rng = new E.RNG(E.mixSeed(msg.seed, at, 6));
+          x.seed(msg.seed, at, 6); x.fuseClear();
+          for (let j = 0; j < 8; j++) { ker.load(K.decode(n, donors[rng.int(donors.length)])); x.fuseAdd(); }
+          ker.load(K.decode(n, starts[rng.int(starts.length)]));
+          x.fuse();
+          let s = kind === 2 ? x.improve(4, -1) : x.improve(kind === 1 ? 10 : 4, target);
+          if (kind === 2 && s > target) s = x.improve(4, target);
+          if (s < msg.best - data.tieTol) s = x.climb(1);
+          cut = !!x.aborted();
+          if (!cut) results.push({ score: s, key: ker.key(msg.collapse), tree: ker.code() });
+        }
+        post({ type: 'mixed', results, timedOut: cut });
       } else if (msg.cmd === 'expand') {
         // The set of trees already seen by this worker is kept between calls: a tree it leaves out was
         // reported for an earlier tree of the same epoch, so merging in order of id gives the same result.
@@ -95,12 +117,14 @@
   }
 
   // Bremer support by converse constraints: for each clade, the best tree found that lacks it.
-  // Every tree met also updates the bound of each other clade it lacks. The searches are
+  // Every tree met, here or in the main search, also updates the bound of each other clade it lacks. The searches are
   // heuristic, so a value is an upper bound on the true Bremer support.
   function bremer(ker, constraint, msg, deadline, onProgress) {
     const x = ker.x, n = ker.n, all = msg.clades, bound = new Map(all.map((k) => [k, Infinity]));
     const pos = (constraint && constraint.pos) || [], neg = (constraint && constraint.neg) || [];
     const done = [], skipped = [];
+    const lower = (has, s) => { for (const k of all) if (!has.has(k) && s < bound.get(k)) bound.set(k, s); };
+    for (const r of msg.known || []) lower(new Set(E.clades(K.decode(n, r.tree))), r.score);
     for (const ci of msg.indices) {
       if (Date.now() > deadline) break;
       ker.setConstraint({ pos, neg: neg.concat([E.cladeTips(all[ci], n)]) });
@@ -123,7 +147,7 @@
         }
       }
       if (x.aborted()) break;
-      for (const [has, s] of found) for (const k of all) if (!has.has(k) && s < bound.get(k)) bound.set(k, s);
+      for (const [has, s] of found) lower(has, s);
       (any ? done : skipped).push(ci);
       if (onProgress) onProgress(done.length + skipped.length, msg.indices.length);
     }

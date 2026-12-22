@@ -786,19 +786,27 @@ EXPORT(fuse) double fuseRun(void) {
 
 /* ---- one independent replicate ---- */
 static Tree repT;
-EXPORT(replicate) double replicate(int iters, int driftOn, int tbrPert) {
-  if (wagner() < 0) return -1;
-  if (kb) { fastMode = 1; downAll(); climbT(curScreen, 1); fastMode = 0; changed(); }
-  double cur = scoreTree(T); changed(); cur = climbS(cur, 1);
+/* Ratchet and drift, in turn, from the current tree. Stops early once a tree of cost `target` or less is found. */
+static double improveT(double cur, int iters, int driftOn, int tbrPert, double target) {
   int moves = n / 4 > 8 ? n / 4 : 8;
-  for (int i = 0; i < iters && !abortFlag; i++) {
+  for (int i = 0; i < iters && !abortFlag && cur > target; i++) {
     copyTree(repT, T);
     if (driftOn && (i & 1)) { double c0 = cur; driftT(c0, moves); } else perturbT(tbrPert);
     if (abortFlag) { copyTree(T, repT); changed(); break; }
     double s = scoreTree(T); changed(); s = climbS(s, 1);
     if (s <= cur) cur = s; else { copyTree(T, repT); changed(); }
   }
+  return cur;
+}
+EXPORT(replicate) double replicate(int iters, int driftOn, int tbrPert) {
+  if (wagner() < 0) return -1;
+  if (kb) { fastMode = 1; downAll(); climbT(curScreen, 1); fastMode = 0; changed(); }
+  double cur = scoreTree(T); changed(); cur = improveT(climbS(cur, 1), iters, driftOn, tbrPert, -1);
   return kb && wSlack >= 0 ? climbT(cur, 1) : cur; /* the result is always a true TBR optimum */
+}
+/* The same from the current tree, which must be allowed by the constraints, until `target` is reached. */
+EXPORT(improve) double improve(int iters, double target) {
+  double cur = scoreTree(T); changed(); return improveT(climbS(cur, 1), iters, 1, 0, target);
 }
 /* one bootstrap or jackknife tree: weights must have been set with setMult */
 EXPORT(quick) double quick(int tbr) { if (wagner() < 0) return -1; return climb(tbr); }

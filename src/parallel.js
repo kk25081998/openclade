@@ -6,10 +6,14 @@
  *   1. The first minReps replicates always run. Their trees are then fused once (Goloboff 1999).
  *   2. From the best tree, every equally good tree that can be reached by TBR rearrangements
  *      through equally good trees is collected ("expanded"), again merged in a fixed order.
- *   3. Each further replicate that reaches the best score is checked against that collection.
+ *   3. Each replicate that reaches the best score is checked against that collection.
  *      If its tree is new, it opens another island of trees, which is collected too.
- *   4. The search stops when the best score has been found `hits` times and the most recent hits
- *      (at least `quiet`, and at least a third of all of them) brought no tree that was not known.
+ *   4. Mixing rounds: each takes a few random replicate trees, near misses included, exchanges
+ *      clades between them and searches briefly from the result. This finds islands that
+ *      independent replicates reach only rarely. It goes on until the latest rounds (at least
+ *      `mix`, and at least half of all of them) brought no tree that was not known.
+ *   5. If the best score has been found by fewer than `hits` independent replicates, more
+ *      replicates run until it has, and then the mixing is repeated with all of them.
  * Workers compute ahead, but nothing is used out of order, so the result is the same on one core
  * or sixteen, and on a slow or a fast computer. Only the time limit (or the user) can cut a
  * search short, and the result then says so.
@@ -18,14 +22,15 @@
 (function (root) {
   'use strict';
   function options(o) {
-    o = Object.assign({ ratchetIter: 20, maxTrees: 10000, seed: 1, timeLimit: 60000, collapse: false, quiet: 10 }, o || {});
+    o = Object.assign({ ratchetIter: 20, maxTrees: 10000, seed: 1, timeLimit: 60000, collapse: false, mix: 300 }, o || {});
     if (!o.hits || o.hits <= 0) { o.hits = 0; o.maxReps = o.maxReps || o.replicates || 5; o.minReps = o.maxReps; }
     else if (!o.maxReps) o.maxReps = Math.max(o.hits * 20, 100);
     o.minReps = Math.max(1, Math.min(o.minReps || 1, o.maxReps));
     return o;
   }
-  // how many of the latest hits must have brought nothing new
-  const quietNeeded = (hits, quiet) => Math.max(quiet, Math.ceil(hits / 3));
+  // The mixing ends after this many rounds, if round number `last` was the last to bring a new tree.
+  const mixEnd = (last, mix) => Math.max(last + mix, 2 * last);
+  const MIX_CAP = 20; // give up after this many times `mix` rounds; the result then says that new trees still turned up
 
   function runParallel(cfg) {
     const E = cfg.engine, K = cfg.kernel || root.OCKernel;
@@ -49,12 +54,15 @@
     let next = 0, cursor = 0;        // next replicate to hand out; replicates 0..cursor-1 are in
     let judged = 0;                  // replicates 0..judged-1 have been judged
     let fuseState = 0;               // 0 = not started, 1 = running, 2 = done
-    let best = Infinity, hits = 0, quiet = 0, islands = 0, seenBest = Infinity;
+    let best = Infinity, hits = 0, islands = 0, seenBest = Infinity;
+    const extras = [];               // better trees that did not come from a replicate; they join the mixing
+    let mix = null, mixedAt = -1, mixCapped = false; // current mixing stage; number of replicates in the last finished one
+    let rounds = 0, met = [];        // mixing rounds judged in all; their trees (for Bremer support)
     let epoch = 0, pool = new Set(), trees = [], expNext = 0, expMerged = 0, expBuf = [], full = false;
-    let evaluations = 0, cut = false, busy = 0, batch = 1;
+    let evaluations = 0, cut = false, busy = 0, batch = 1, mixBatch = 1;
     const idle = [];
 
-    function resetPool() { epoch++; pool = new Set(); trees = []; expNext = expMerged = 0; expBuf = []; full = false; quiet = 0; islands = 0; }
+    function resetPool() { epoch++; pool = new Set(); trees = []; expNext = expMerged = 0; expBuf = []; full = false; islands = 0; mix = null; mixedAt = -1; }
     function add(key, code) {
       if (pool.has(key)) return false;
       if (trees.length >= opts.maxTrees) { full = true; return false; }
@@ -63,7 +71,16 @@
     }
     const collecting = () => !full && expMerged < trees.length;
     function newBest(score, key, code) { best = score; hits = 0; resetPool(); add(key, code); islands = 1; }
-    function settled() { return hits >= opts.hits && (full || quiet >= quietNeeded(hits, opts.quiet)); }
+    const enough = () => judged >= opts.maxReps || (opts.hits > 0 && judged >= opts.minReps && hits >= opts.hits);
+    // is it time to mix? At once after the first minReps replicates, and again when the replicates suffice
+    const mixDue = () => opts.mix > 0 && (mixedAt < 0 || (enough() && mixedAt !== judged));
+    const mixRounds = () => Math.min(mixEnd(mix.last, opts.mix), MIX_CAP * opts.mix);
+    function openMix() {
+      const count = Math.max(opts.minReps, judged);
+      if (mix && mix.epoch === epoch && mix.count === count) return;
+      const pool = recs.slice(0, count).map((r) => ({ score: r.score, tree: r.tree })).concat(extras);
+      mix = { id: epoch * 2 + (count > opts.minReps ? 1 : 0), epoch, count, pool, best, buf: [], next: 0, judged: 0, last: 0 };
+    }
 
     // Advances the search as far as the results allow. Everything that decides the result is here.
     function advance() {
@@ -75,21 +92,24 @@
         // merge expansions in order
         while (!full && expBuf[expMerged]) {
           const r = expBuf[expMerged]; expBuf[expMerged] = null; expMerged++;
-          if (r.better) { newBest(r.better.score, r.better.key, r.better.tree); break; }
+          if (r.better) { newBest(r.better.score, r.better.key, r.better.tree); extras.push(r.better); break; }
           for (const it of r.items) if (!add(it.key, it.code) && full) break;
         }
         if (collecting()) return;
-        if (judged >= opts.minReps && opts.hits && settled()) { finish(false); return; }
-        if (judged >= opts.maxReps) { finish(false); return; }
-        if (judged >= cursor) return;
-        const r = recs[judged++];
-        if (r.score < best - tol) { newBest(r.score, r.key, r.tree); hits = 1; }
-        else if (r.score <= best + tol) {
-          hits++; if (r.score < best) best = r.score;
-          if (pool.has(r.key)) quiet++;
-          else if (full) quiet++;
-          else { add(r.key, r.tree); quiet = 0; islands++; }
-        }
+        if (judged < opts.minReps || !(mixDue() || enough())) { // the next replicate
+          if (judged >= cursor) return;
+          const r = recs[judged++];
+          if (r.score < best - tol) { newBest(r.score, r.key, r.tree); hits = 1; }
+          else if (r.score <= best + tol) { hits++; if (r.score < best) best = r.score; if (add(r.key, r.tree)) islands++; }
+        } else if (mixDue()) { // the next mixing round
+          openMix();
+          if (mix.judged >= mixRounds()) { mixCapped = mix.judged < mixEnd(mix.last, opts.mix); mixedAt = judged; continue; }
+          const r = mix.buf[mix.judged];
+          if (!r) return;
+          mix.buf[mix.judged++] = null; rounds++; met.push(r);
+          if (r.score < best - tol) { newBest(r.score, r.key, r.tree); extras.push(r); }
+          else if (r.score <= best + tol && add(r.key, r.tree)) { islands++; mix.last = mix.judged; }
+        } else { finish(false); return; }
       }
     }
 
@@ -98,8 +118,8 @@
       let h = 0, done = 0; for (let i = 0; i < recs.length; i++) if (recs[i]) { done++; if (recs[i].score <= seenBest + tol) h++; }
       const a = Math.min(1, done / opts.minReps), b = opts.hits ? Math.min(1, h / opts.hits) : 1;
       let f = 0.6 * a * (0.5 + 0.5 * b);
-      if (fuseState === 2) { const q = Math.min(1, quiet / quietNeeded(hits, opts.quiet)), c = trees.length ? expMerged / trees.length : 0; f = 0.6 + 0.35 * Math.min(collecting() ? c : 1, 0.3 + 0.7 * q); }
-      emit(cfg.onProgress, { phase: collecting() ? 'collect' : 'search', best: Math.min(best, seenBest), hits: h, reps: done, trees: trees.length, islands, workers: W, fraction: 0.85 * f, elapsed: Date.now() - t0 });
+      if (fuseState === 2) { const q = mix && opts.mix ? mix.judged / mixRounds() : 0, c = trees.length ? expMerged / trees.length : 0; f = 0.6 + 0.1 * (collecting() ? c : 1) + 0.3 * q * (0.5 + 0.5 * b); }
+      emit(cfg.onProgress, { phase: collecting() ? 'collect' : fuseState === 2 && mix && mixDue() ? 'mix' : 'search', best: Math.min(best, seenBest), hits: h, reps: done, trees: trees.length, islands, workers: W, fraction: 0.85 * f, elapsed: Date.now() - t0 });
     }
 
     // Gives a worker something to do. Which worker does what, and when, never affects the result.
@@ -127,7 +147,7 @@
         if (use.length < 2 || cfg.opts.fuse === false) { fuseState = 2; newBest(top.score, top.key, top.tree); advance(); pump(w); wake(); return; }
         send({ cmd: 'fuse', trees: use.map((r) => r.tree) }, (m) => {
           fuseState = 2;
-          if (!m.timedOut && m.score < top.score - tol) { newBest(m.score, m.key, m.tree); if (best < seenBest) seenBest = best; } else newBest(top.score, top.key, top.tree);
+          if (!m.timedOut && m.score < top.score - tol) { newBest(m.score, m.key, m.tree); extras.push({ score: m.score, tree: m.tree }); if (best < seenBest) seenBest = best; } else newBest(top.score, top.key, top.tree);
         });
         return;
       }
@@ -140,6 +160,22 @@
           m.results.forEach((r, i) => { expBuf[ids[i]] = r; if (r.better && r.better.score < seenBest) seenBest = r.better.score; });
         });
         return;
+      }
+      if (fuseState === 2 && (judged < opts.minReps || mixDue())) {
+        openMix();
+        const M = mix, end = mixRounds();
+        if (M.next < end) {
+          const from = M.next, to = M.next = Math.min(end, from + mixBatch), started = Date.now();
+          const msg = { cmd: 'mix', id: M.id, from, to, best: M.best };
+          if (w.mixId !== M.id) { w.mixId = M.id; msg.pool = M.pool; }
+          send(msg, (m) => {
+            mixBatch = Math.max(1, Math.min(64, Math.round((to - from) * 200 / Math.max(1, Date.now() - started))));
+            if (M !== mix || m.timedOut) return;
+            m.results.forEach((r, i) => { M.buf[from + i] = r; if (r.score < seenBest) seenBest = r.score; });
+          });
+          return;
+        }
+        if (judged >= opts.minReps) { idle.push(w); return; } // the last rounds are being worked on elsewhere
       }
       // replicates, a limited number ahead of the one being judged
       const ahead = Math.max(opts.minReps, judged) + 2 * W + (judged >> 3);
@@ -173,7 +209,7 @@
       phase = 'finish'; killAll();
       finalTrees = { best: c.best, trees: c.list.map(nested) };
       emit(cfg.onTrees, { best: c.best, trees: finalTrees.trees, hits: c.hits, reps: c.reps, repScores: recs.filter(Boolean).slice(0, c.reps).map((r) => r.score),
-        islands, full, quiet, settled: !early && opts.hits > 0 && settled(), collected: !early && !full, timedOut: early, elapsed: Date.now() - t0, workers: W });
+        islands, full, rounds, settled: !early && opts.hits > 0 && hits >= opts.hits && (full || !mixCapped), collected: !early && !full, timedOut: early, elapsed: Date.now() - t0, workers: W });
       afterTrees();
     }
 
@@ -218,6 +254,9 @@
       const clades = [...cnt].filter(([, v]) => v === sets.length).map(([k]) => k).sort();
       if (!clades.length) { emit(cfg.onBremer, { values: [], best: finalTrees.best, timedOut: false, skipped: [] }); done(); return; }
       const Wb = Math.max(1, Math.min(cfg.nWorkers || 1, clades.length));
+      // longer trees met during the search: each is a bound for every clade it lacks
+      const known = [], seen = new Set();
+      for (const r of recs.concat(met)) if (r && r.score > finalTrees.best + tol && !seen.has(r.key)) { seen.add(r.key); known.push({ score: r.score, tree: r.tree }); }
       const bound = new Map(clades.map((k) => [k, Infinity]));
       const skipped = new Set(), finished = new Set(); let left = Wb, timedOut = false;
       const prog = new Array(Wb).fill(0);
@@ -242,7 +281,7 @@
             }
           } else if (m.type === 'error') fail(m.message);
         };
-        w.postMessage({ cmd: 'bremer', clades, indices, startTrees: finalTrees.trees.slice(0, 8), reps: B.reps || 2, ratchetIter: B.ratchetIter || 0, seed: opts.seed, timeLeft: B.timeLimit || T });
+        w.postMessage({ cmd: 'bremer', clades, indices, known: known.filter((_, j) => j % Wb === i), startTrees: finalTrees.trees.slice(0, 8), reps: B.reps || 2, ratchetIter: B.ratchetIter || 0, seed: opts.seed, timeLeft: B.timeLimit || T });
       }
     }
     function done() { phase = 'done'; killAll(); emit(cfg.onDone, {}); }
@@ -278,7 +317,7 @@
       return w;
     };
   }
-  const api = { runParallel, options, quietNeeded, localSpawn };
+  const api = { runParallel, options, mixEnd, localSpawn };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.OCParallel = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
