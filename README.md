@@ -75,6 +75,7 @@ The comparison with TNT (`validation/tnt`) is run by hand, because TNT cannot be
 ## Known limitations
 
 - Speed: on two cores, published matrices of up to 88 taxa took from under a second to about three minutes. A simulated matrix of 300 taxa and 500 characters, half of them with gaps, took about 3 minutes. Real matrices of that size are harder and may reach the time limit, which can be raised.
+- Hierarchical searches take longer than the others. On most of the 31 benchmark matrices a Standard search took at most 4 minutes on one core, but Zanol2014, where 116 characters depend on others, took 20 minutes with α = 1 and more than an hour with α = 0.5; raise the time limit for such matrices.
 - Hierarchical characters need equal weights, and the suggested list of controlling characters has to be checked by eye.
 - No step matrices, irreversible or Dollo characters, or continuous characters.
 - Needs WebAssembly, which all current browsers have. Version 0.2.1 (`/v/0.2.1/`) runs without it.
