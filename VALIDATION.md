@@ -97,6 +97,8 @@ Each matrix was analysed twice (seeds 1 and 2) with the app's **Standard** effor
 | Matrices finished within 30 s (slower seed) | 21 (one core) | 25 (two cores) |
 | Longest search | 600 s, the limit | 126 s |
 
+Implied weights (k = 12) were run on 10 of the harder matrices only (Wortley2006, Sun2018, Capa2011, Conrad2008, Aguado2009, Geisler2001, Dikow2009, Zhu2013, Giles2015, Zanol2014): both seeds agree on the best fit and on the strict consensus of all 10. These searches are slower, up to 428 s on 2 cores.
+
 Standard effort did much less in 0.2.0: 10 to 50 replicates of 10 rounds, against 100 or more of 20 rounds, plus the mixing, in 0.3.0.
 
 | Matrix | Taxa | Best length | Replicates of 100 that found it (seed 1 / 2) | Shortest trees (1 / 2) | Clades in strict consensus (1 / 2) | Seconds (1 / 2) |
