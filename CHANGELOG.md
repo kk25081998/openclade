@@ -19,6 +19,7 @@
 
 ### App
 
+- **The page now starts on Standard effort, as the guide says.** Every earlier version ran its built-in example on Quick and left the setting there, so a matrix loaded afterwards was analysed on Quick unless you changed it.
 - The result says when a limit on trees was reached, or when new trees were still turning up as the search ended.
 - Large results stay usable: up to 1,000 trees are listed in the tree menu, and all of them are in the exports.
 - The app needs WebAssembly, which every current browser has. Where it is switched off, the page says so and links to version 0.2.1.

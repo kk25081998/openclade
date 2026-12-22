@@ -280,6 +280,23 @@ async function waitFor(fn, ms = 120000) { const t0 = Date.now(); while (Date.now
     window.removeEventListener('error', onErr);
   }
 
+  // ---- exported consensus trees hold only supported clades (0.2.1 made them from one resolved tree per collapsed tree)
+  {
+    const E = require('../src/engine.js'), P = require('../src/parser.js');
+    $('sample').value = '0'; fire('sample'); $('collapse').checked = true; fire('collapse');
+    $('run').click(); await sleep(100); await waitFor(() => /Finished/.test($('progText').textContent));
+    const file = JSON.parse(exportsText()['Analysis file: matrix, settings and result, to open in OpenClade and run again']);
+    const mx = P.parseMatrix(file.matrix.text), n = mx.taxa.length, data = E.encode(mx, 'inapplicable');
+    const nested = (nwk) => E.parseTrees(nwk, mx.taxa).trees[0].nested;
+    const groups = (x) => { const out = new Set(); (function walk(y) { if (typeof y === 'number') return [y]; const t = y.flatMap(walk), has = new Set(t), side = has.has(0) ? mx.taxa.map((_, i) => i).filter((i) => !has.has(i)) : t; if (side.length > 1 && side.length < n - 1) out.add(side.sort((a, b) => a - b).join(',')); return t; })(x); return out; };
+    const tipsOf = (node) => (node.tip != null ? node.tip : node.children.map(tipsOf));
+    const sets = E.collapseAll(data, file.result.treesNewick.map((t) => E.rootOn(E.fromNested(n, nested(t)), 0))).map((c) => groups(tipsOf(c.node)));
+    const want = [...sets[0]].filter((g) => sets.every((x) => x.has(g))).sort().join(' '), got = [...groups(nested(file.result.strictNewick))].sort().join(' ');
+    check('exported strict consensus = clades supported in every tree', sets.length === file.result.trees && got === want, [sets.length, got.split(' ').length, want.split(' ').length]);
+    const shown = exportsText()['Strict consensus (Newick)'];
+    check('the same tree is in the Export tab', [...groups(nested(shown))].sort().join(' ') === want);
+  }
+
   console.log(`${pass}/${pass + fail} checks of the new features passed`);
   process.exit(fail ? 1 : 0);
 })();

@@ -8,7 +8,7 @@
 
 Parsimony analysis of morphological character matrices in the web browser. Load a NEXUS or TNT file (MorphoBank exports work as they are), run a tree search, and get most parsimonious trees, consensus trees, bootstrap, jackknife and Bremer support, per-character statistics, character-state mapping, synapomorphy lists, and a methods paragraph, all in one page. Nothing is uploaded: the analysis runs locally in a Web Worker, so unpublished data stay on the user's computer.
 
-**Status: v0.2.1, released 16 November 2026.** The scoring and search are validated (see below). TNT remains much faster on large matrices, and finds more of the equally short trees on some of them.
+**Status: v0.2.1, released 16 November 2026.** The scoring and search are validated (see below). This branch holds 0.3.0, not yet released.
 
 ## Why
 
@@ -20,8 +20,8 @@ Morphological phylogenetics usually involves several programs: a matrix editor (
 - **Three gap treatments:** inapplicable (Brazeau et al. 2019 algorithm, as implemented in MorphyLib/TreeSearch; cells coded as "a state or a gap", such as `{0-}`, are read as unknown, which differs from TreeSearch), missing, or extra state.
 - **Equal or implied weights** (Goloboff 1993).
 - **Constraints:** groups that must, or must not, form a clade. Several outgroup taxa, optionally with a monophyletic ingroup.
-- **Search:** independent replicates of random addition, SPR and TBR swapping, the parsimony ratchet and tree drifting, then tree fusing (Goloboff 1999) and collection of all equally parsimonious trees reachable by TBR. Replicates run in parallel across CPU cores (Web Workers).
-- **Convergence you can report.** A search stops when the best score has been found in a set number of replicates, and says in how many it was found.
+- **Search:** independent replicates of random addition, SPR and TBR swapping, the parsimony ratchet and tree drifting, then tree fusing (Goloboff 1999), collection of all equally parsimonious trees reachable by TBR, and rounds that combine trees of different replicates to find those that are not. Runs in a WebAssembly kernel that scores 128 characters at a time. Replicates run in parallel across CPU cores (Web Workers).
+- **Convergence you can report.** A search stops when the best score has been found in a set number of replicates and a long run of further attempts has brought no new tree. It says in how many replicates the score was found, and warns when the set of trees may be incomplete.
 - **Repeatable.** The same seed and settings give the same trees on any computer and any number of cores. An analysis file (matrix, settings, result) can be opened by anyone and run again, and the page says whether the result was reproduced.
 - **Robustness report.** A common reviewer question is "what difference does the treatment of inapplicable characters make?" One click runs the same search under all three gap treatments; the Robustness tab extends this to any combination of gap treatment, weighting (equal, or implied with several k) and ordering. It reports which clades of the strict consensus are found in every analysis, marks the others on the tree, and writes the sentences for the paper.
 - **Support:** bootstrap, jackknife and Bremer support.
@@ -49,6 +49,8 @@ Run with `npm test`, `npm run test:data` (needs `DATASETS` pointing at the 31 pu
 
 | Test | What it checks | Result |
 |---|---|---|
+| Search kernel | WebAssembly kernel vs the JavaScript engine on all 31 matrices: scores, search stages, neighbourhoods | 6,696 scores and 2,232 stages identical |
+| The app's search vs all possible trees | 8-taxon subsets of all 31 matrices, all 10,395 trees enumerated; every option of the app | 1,789/1,789 |
 | Hand-worked inapplicable cases | 41 single-character cases with expected lengths from the MorphyLib test suite, on two rootings | 41/41 correct |
 | Agreement with TreeSearch | Best + 25 random trees per matrix, all 31 matrices, re-scored with TreeSearch: equal weights, implied weights (k = 10), ordered characters | 806/806 identical in each |
 | Independent scoring | Engine vs a separate Sankoff dynamic-programming scorer: unordered characters (930 trees), and ordered characters, weights, exclusions and implied-weights fit (372 trees) | 930/930; 1,519/1,519 |
@@ -56,23 +58,25 @@ Run with `npm test`, `npm run test:data` (needs `DATASETS` pointing at the 31 pu
 | Exhaustive search check | 9-taxon subsets of all 31 matrices, both gap modes: all 135,135 trees enumerated | optimum found 124/124; all MPTs recovered 124/124 |
 | Constraints and Bremer support | 8-taxon subsets, all 10,395 trees enumerated, equal and implied weights | 257/257, including 76 Bremer values |
 | Synapomorphy lists and collapsing | All most parsimonious reconstructions enumerated on 400 small trees | 14,800/14,800 |
-| Same result on any number of cores | 1, 2 and 3 worker threads and the single-thread driver: trees, bootstrap and Bremer values | 69/69 |
-| Two-seed benchmark | Standard search on all 31 matrices (20–88 taxa) from two seeds | same best length on 31/31; 28 within 3 minutes on one core |
+| Same result on any number of cores | 1, 2 and 3 worker threads: trees, bootstrap and Bremer values | 143/143 |
+| Two-seed benchmark | Standard search on all 31 matrices (20–88 taxa) from two seeds | same best length and same strict consensus on 31/31; 25 within 30 s on two cores |
+| Comparison with TNT 1.6 | The same 31 matrices, gaps as missing data | same best length and same strict consensus on 31/31 |
 | TBR move generator | Engine neighbourhood vs brute-force TBR on 42 random trees | 42/42 identical |
 | Published result | Vinther et al. (2008) machaeridian matrix | length 79, matching the TreeSearch documentation |
-| Page tests | End-to-end tests of the built page in jsdom | 68/68 and 74/74 |
+| Page tests | End-to-end tests of the built page in jsdom | 68/68 and 78/78 |
 | Fixes from the independent review | One check per defect found, against hand-worked answers or all trees | 25/25 |
 | One tree per collapsed tree | 124 subsets of 8 taxa, all 10,395 trees enumerated: every collapsed shortest tree found, same strict consensus | 497/497 |
 
-Compared with TNT 1.6 on the same 31 matrices (`validation/tnt`, run by hand because TNT cannot be redistributed): same best length on 31 of 31; strict consensus identical on 25, with OpenClade's having extra clades on 6 because it found only some of the equally short trees. See `VALIDATION.md` for the full benchmark, what was tried for speed, and where OpenClade differs from TreeSearch on purpose.
+The comparison with TNT (`validation/tnt`) is run by hand, because TNT cannot be redistributed. See `VALIDATION.md` for the full benchmark, what was tried for speed, and where OpenClade differs from TreeSearch on purpose.
 
 ## Known limitations
 
-- Speed: TNT is far faster. Matrices of 60 or more taxa with many inapplicable characters can still need minutes.
+- Speed: on two cores, published matrices of up to 88 taxa took from under a second to about two minutes. Beyond about 150 taxa with many inapplicable characters a search can need hours (one replicate took 3 s on a simulated matrix of 150 taxa and 300 characters, and 3 minutes on one of 300 taxa and 500 characters). TNT is built for such data sets.
 - No step matrices, irreversible or Dollo characters, or continuous characters.
-- Bootstrap replicates use one random-addition + SPR search each (a "quick" resampling strategy). Bremer values come from heuristic searches and are upper bounds.
+- Needs WebAssembly, which all current browsers have. Version 0.2.1 (`/v/0.2.1/`) runs without it.
+- Bootstrap replicates use one random-addition + TBR search each (a "quick" resampling strategy). Bremer values come from heuristic searches and are upper bounds.
 - ACCTRAN and DELTRAN are offered for characters scored with ordinary parsimony only.
-- Compared with TNT on 31 published matrices, OpenClade finds the same best length on all 31, and the same strict consensus on 25. On the other 6 it found only some of the equally short trees, mostly because the search stops before replicates stop turning up new ones, so its strict consensus has extra clades (see `VALIDATION.md`). Treat the strict consensus with caution when the time or tree limit is reached or the best length was found in few replicates.
+- No heuristic search can guarantee that it found every shortest tree. Two seeds gave the same strict consensus on all 31 benchmark matrices, but on 11 of them slightly different numbers of trees. Treat the strict consensus with caution when the page says that the time or tree limit was reached, or that new trees were still turning up.
 
 ## How to cite
 
@@ -86,7 +90,7 @@ The same metadata is in `CITATION.cff` (GitHub's "Cite this repository" button).
 
 ## AI usage disclosure
 
-OpenClade was developed with substantial assistance from Claude (Anthropic; Opus 5.5 in October 2026, Fable 5.2, Sonnet 5.5 and Opus 5.5 for version 0.2 in November 2026), which wrote much of the code, test suite and documentation under the author's direction. Scoring correctness is established by the independent tests described in `VALIDATION.md`, not by the tool that wrote the code.
+OpenClade was developed with substantial assistance from Claude (Anthropic; Opus 5.5 in October 2026, Fable 5.2, Sonnet 5.5 and Opus 5.5 for version 0.2 in November 2026; Opus 5.6 for version 0.3 in December 2026), which wrote much of the code, test suite and documentation under the author's direction. Scoring correctness is established by the independent tests described in `VALIDATION.md`, not by the tool that wrote the code.
 
 ## Credits
 

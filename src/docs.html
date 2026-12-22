@@ -442,7 +442,7 @@ not: Taxon D, Taxon E</code></pre>
       </dl>
       <h3 id="converged"><a class="self" href="#converged">Did the search find the shortest trees?</a></h3>
       <p>No heuristic search can guarantee it. <span class="ui">Found in replicates</span> shows the evidence: "19 of 100" means the best length was reached independently in 19 of the 100 replicates used. Good signs are that the number asked for was reached, that the time limit was not, and that a second seed finds the same length and the same strict consensus. If the result says the best length was found in fewer replicates than asked, or only by combining trees from different replicates, or that new trees were still turning up when it ended, use Thorough or a longer time limit.</p>
-      <p>On 31 published matrices of 20 to 88 taxa, a Standard search found the same best length from two seeds on all 31. On one core, 21 finished within 30 seconds and 28 within three minutes; the largest matrices with many gaps reached a 10-minute limit, and on four the best length was found in fewer replicates than asked. OpenClade is slower than TNT, so for very large matrices it is worth checking the result there. The <a href="https://github.com/kk25081998/openclade/blob/main/VALIDATION.md">validation report</a> has the table.</p>
+      <p>On 31 published matrices of 20 to 88 taxa, Standard searches from two seeds found the same best length and the same strict consensus on all 31. On two cores 25 finished within 30 seconds, and the longest took about two minutes. With gaps read as missing data, OpenClade and TNT gave the same best length and the same strict consensus on all 31. The <a href="https://github.com/kk25081998/openclade/blob/main/VALIDATION.md">validation report</a> has the tables.</p>
     </section>
 
     <section aria-labelledby="support">
@@ -597,7 +597,7 @@ not: Taxon D, Taxon E</code></pre>
       <details class="faq"><summary>My tree length is different from TNT or PAUP*</summary>
         <p>Check four things. First, the gap treatment: TNT and PAUP* read gaps as missing by default, so choose Missing to compare. Second, the character settings under <span class="ui">Characters</span> in step 2: ordered characters, weights and exclusions must match (a study may describe them in its text without putting them in the file). Third, the weighting: equal or implied, and the same <i>k</i>. Fourth, the number of trees: TNT collapses branches with no support, as OpenClade does by default; keep <span class="ui">Collapse branches with no support</span> ticked to compare tree counts.</p></details>
       <details class="faq"><summary>The analysis is slow</summary>
-        <p>Matrices of 60 or more taxa with many gaps can take minutes. Use more CPU cores under More settings, and keep the tab in front, because browsers slow down background tabs. A Quick search first will tell you whether the matrix loads and behaves as expected. Bremer support adds a search per clade.</p></details>
+        <p>Matrices of 70 or more taxa with many gaps can take a minute or two, and matrices of several hundred taxa much longer. Use more CPU cores under More settings, and keep the tab in front, because browsers slow down background tabs. A Quick search first will tell you whether the matrix loads and behaves as expected. Bremer support adds a search per clade.</p></details>
       <details class="faq"><summary>The strict consensus has almost no structure</summary>
         <p>The shortest trees disagree with each other. Look at the majority-rule consensus and the support values to see which parts of the tree are stable, and check whether a few taxa with much missing data are moving around. Implied weighting often resolves more; compare it with equal weights in the <a href="#compare">Robustness</a> tab before relying on it.</p></details>
       <details class="faq"><summary>I closed the tab and lost my results</summary>
@@ -612,11 +612,11 @@ not: Taxon D, Taxon E</code></pre>
       <h2 id="limits"><a class="self" href="#limits">Limitations</a></h2>
       <ul>
         <li>No step matrices, irreversible or Dollo characters, or continuous characters.</li>
-        <li>Slower than TNT, most noticeably on matrices of 60 or more taxa with many gaps.</li>
+        <li>Not built for very large matrices: beyond about 150 taxa with many gaps a search can need hours.</li>
         <li>Resampling uses a fast search in each replicate, and Bremer values are upper bounds.</li>
         <li>Under implied weights there is no extended weighting for missing data.</li>
         <li>ACCTRAN and DELTRAN are not offered for characters scored with the inapplicable algorithm.</li>
-        <li>The comparison with TNT in the validation report has to be run by you: TNT's licence does not allow it to be redistributed, so it is not part of the automatic tests.</li>
+        <li>To repeat the comparison with TNT in the validation report you need your own copy of TNT: its licence does not allow it to be redistributed, so it is not part of the automatic tests.</li>
       </ul>
       <p>The scoring has been checked against TreeSearch: the two programs give the same score for all 806 trees tested on 31 published matrices, under equal weights, under implied weights and with ordered characters. Search results, constraints, Bremer support and the synapomorphy lists are checked against exhaustive enumeration on small data sets. The <a href="https://github.com/kk25081998/openclade/blob/main/VALIDATION.md">validation report</a> describes these and the other tests.</p>
     </section>

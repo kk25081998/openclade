@@ -2106,7 +2106,6 @@ fillSamples(); updateHints();
 $('cores').value = Math.min(8, CORES >= 4 ? CORES - 1 : Math.max(1, CORES));
 $('sample').value = '0';
 loadText(SAMPLES[0].text, SAMPLES[0].label, SAMPLES[0].citation);
-document.getElementById('intQuick').checked = true; updateHints();
 $('reps').value = 100;
 state.started = true; state.example = true;
 $('welcome').hidden = store.get('welcomeDismissed') === '1';
