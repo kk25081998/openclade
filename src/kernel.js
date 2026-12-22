@@ -66,7 +66,7 @@
     // average step; null = never skip. `slack`: climbs inside a replicate (its last climb never skips).
     // `keepSlack`: looking for equally good trees. Among 490,000 equally good TBR neighbours on 11
     // matrices the screening scores differed by 3 steps at most (test/collect_slack.js).
-    const step = (iw ? 4 : 1) * unit, sl = (v) => (v == null ? -1 : v * step);
+    const step = this.step = (iw ? 4 : 1) * unit, sl = (v) => (v == null ? -1 : v * step);
     x.setSlack(sl(opts.slack), sl(opts.keepSlack));
   }
   Kernel.prototype.put = function (a) {

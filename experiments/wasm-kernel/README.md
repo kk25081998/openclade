@@ -1,5 +1,7 @@
 # WebAssembly kernel experiment (not used by the app)
 
+**Superseded in 0.3.0.** The app now runs its whole search in WebAssembly: `src/kernel/kernel.c`. What made the difference was not the language but scoring 128 characters per instruction *and* keeping the scoring incremental; this experiment did neither.
+
 Question: would moving the inapplicable-algorithm scoring to WebAssembly make the search faster?
 
 `na.c` is the four-pass scoring of all inapplicable-type columns of a tree, written in C. `bench.js` checks it against the JavaScript scorer and times three things on one matrix: the JavaScript full pass, the WebAssembly full pass, and the JavaScript incremental scorer that the search actually uses (per rearrangement, during a real TBR climb).

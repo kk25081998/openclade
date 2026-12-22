@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   function options(o) {
-    o = Object.assign({ ratchetIter: 20, maxTrees: 10000, seed: 1, timeLimit: 60000, collapse: false, mix: 300 }, o || {});
+    o = Object.assign({ ratchetIter: 20, maxTrees: 25000, seed: 1, timeLimit: 60000, collapse: false, mix: 300 }, o || {});
     if (!o.hits || o.hits <= 0) { o.hits = 0; o.maxReps = o.maxReps || o.replicates || 5; o.minReps = o.maxReps; }
     else if (!o.maxReps) o.maxReps = Math.max(o.hits * 20, 100);
     o.minReps = Math.max(1, Math.min(o.minReps || 1, o.maxReps));

@@ -362,7 +362,7 @@ tr.off td { color: var(--muted); }
       <details class="more">
         <summary>More settings</summary>
         <div class="row" style="margin-top:10px">
-          <div class="field"><label for="maxTrees">Trees to keep</label><input type="number" id="maxTrees" min="1" max="100000" value="10000"></div>
+          <div class="field"><label for="maxTrees">Trees to keep</label><input type="number" id="maxTrees" min="1" max="100000" value="25000"></div>
           <div class="field"><label for="timeLimit">Time limit (seconds)</label><input type="number" id="timeLimit" min="5" max="36000" value="900"></div>
           <div class="field"><label for="seed">Random seed</label><input type="number" id="seed" min="1" value="1"></div>
           <div class="field"><label for="cores">CPU cores</label><input type="number" id="cores" min="1" max="16" value="2"></div>
@@ -531,12 +531,13 @@ const E = window.OCEngine, P = window.OCParser;
 const VERSION = '{{VERSION}}';
 const $ = (id) => document.getElementById(id);
 const SAMPLES = JSON.parse($('samples').textContent);
-// Search effort. A search runs at least `minReps` replicates, then goes on until the best score has been
-// found in `hits` of them and the latest of those (at least `quiet`) brought no new tree (see parallel.js).
+// Search effort. A search runs at least `minReps` replicates and goes on until the best score has been
+// found in `hits` of them. Mixing rounds then look for more equally good trees, until the latest rounds
+// (at least `mix`, and at least half of all) brought no new tree (see parallel.js).
 const INTENSITY = {
-  quick: { hits: 3, quiet: 3, minReps: 20, maxReps: 200, ratchetIter: 10, bremer: { reps: 1, ratchetIter: 2 }, use: 'For a first look.' },
-  standard: { hits: 10, quiet: 10, minReps: 100, maxReps: 5000, ratchetIter: 20, bremer: { reps: 2, ratchetIter: 10 }, use: 'Good for most matrices.' },
-  thorough: { hits: 30, quiet: 50, minReps: 500, maxReps: 20000, ratchetIter: 30, bremer: { reps: 3, ratchetIter: 30 }, use: 'For a paper.' },
+  quick: { hits: 3, mix: 50, minReps: 20, maxReps: 200, ratchetIter: 10, bremer: { reps: 1, ratchetIter: 2 }, use: 'For a first look.' },
+  standard: { hits: 10, mix: 300, minReps: 100, maxReps: 5000, ratchetIter: 20, bremer: { reps: 2, ratchetIter: 10 }, use: 'Good for most matrices.' },
+  thorough: { hits: 30, mix: 2000, minReps: 500, maxReps: 20000, ratchetIter: 30, bremer: { reps: 3, ratchetIter: 30 }, use: 'For a paper.' },
 };
 const MAX_LISTED = 1000; // trees offered one by one in the tree menu; exports always hold all of them
 const GAP_HINTS = {
@@ -708,7 +709,7 @@ $('outgroup').addEventListener('change', fillOutgroupMore);
 function updateHints() {
   $('gapHint').textContent = GAP_HINTS[radio('gap')];
   const it = INTENSITY[radio('int')];
-  $('intHint').textContent = `${it.use} Runs at least ${it.minReps} replicates, then goes on until the best tree length has been found ${it.hits} times and new replicates stop finding new trees. Each has ${it.ratchetIter} rounds of ratchet and drifting.`;
+  $('intHint').textContent = `${it.use} Runs at least ${it.minReps} replicates and goes on until ${it.hits} of them have found the best tree length. Then it combines their trees until ${it.mix.toLocaleString('en-US')} tries in a row bring no new tree.`;
   const wt = radio('wt');
   $('kRow').hidden = wt !== 'implied';
   $('wtHint').textContent = WT_HINTS[wt];
@@ -776,8 +777,8 @@ function prepare() {
   const intensity = radio('int'), it = INTENSITY[intensity], implied = radio('wt') === 'implied';
   const settings = {
     gapMode: radio('gap'), weighting: implied ? 'implied' : 'equal', concavity: implied ? clamp(+$('concavity').value || 12, 0.1, 1000) : null,
-    intensity, hits: it.hits, quiet: it.quiet, minReps: it.minReps, maxReps: it.maxReps, ratchetIter: it.ratchetIter,
-    maxTrees: clamp(Math.floor(+$('maxTrees').value) || 10000, 1, 100000), timeLimit: clamp(+$('timeLimit').value || 900, 5, 36000) * 1000,
+    intensity, hits: it.hits, mix: it.mix, minReps: it.minReps, maxReps: it.maxReps, ratchetIter: it.ratchetIter,
+    maxTrees: clamp(Math.floor(+$('maxTrees').value) || 25000, 1, 100000), timeLimit: clamp(+$('timeLimit').value || 900, 5, 36000) * 1000,
     seed: Math.max(1, Math.floor(+$('seed').value || 1)),
     cores: clamp(Math.floor(+$('cores').value || 1), 1, 16),
     support: { method: $('support').value, replicates: clamp(+$('reps').value || 100, 10, 1000) },
@@ -817,7 +818,7 @@ function launch(job, run, hooks) {
   return window.OCParallel.runParallel({
     engine: E, kernel: window.OCKernel, spawn: spawnWorker, nWorkers: s.cores,
     mx: mxForWorker(run.mx), gapMode: s.gapMode, charOpts: run.charOpts, constraint: run.constraint,
-    opts: { hits: s.hits, quiet: s.quiet, minReps: s.minReps, maxReps: s.maxReps, ratchetIter: s.ratchetIter, maxTrees: s.maxTrees, seed: s.seed, timeLimit: s.timeLimit, collapse: !!s.collapse },
+    opts: { hits: s.hits, mix: s.mix, minReps: s.minReps, maxReps: s.maxReps, ratchetIter: s.ratchetIter, maxTrees: s.maxTrees, seed: s.seed, timeLimit: s.timeLimit, collapse: !!s.collapse },
     support: job.support || { method: 'none' },
     bremer: job.bremer ? { enabled: true, reps: it.bremer.reps, ratchetIter: it.bremer.ratchetIter, timeLimit: s.timeLimit } : null,
     onProgress: hooks.onProgress, onTrees: hooks.onTrees, onSupport: hooks.onSupport, onBremer: hooks.onBremer, onError: hooks.onError, onDone: hooks.onDone,
@@ -830,7 +831,7 @@ function newRun(prep, extra) {
 }
 function takeTrees(run, r) {
   run.best = r.best; run.trees = r.trees.map((nt) => E.fromNested(run.mx.taxa.length, nt));
-  run.timedOut = r.timedOut; run.elapsed = r.elapsed; run.workers = r.workers; run.hits = r.hits; run.reps = r.reps; run.repScores = r.repScores; run.full = r.full; run.settled = r.settled; run.islands = r.islands;
+  run.timedOut = r.timedOut; run.elapsed = r.elapsed; run.workers = r.workers; run.hits = r.hits; run.reps = r.reps; run.repScores = r.repScores; run.full = r.full; run.settled = r.settled; run.islands = r.islands; run.rounds = r.rounds;
 }
 function progressWords(p, run) {
   const secs = ((Date.now() - run.started) / 1000).toFixed(0), cores = `${p.workers} core${p.workers > 1 ? 's' : ''}`;
@@ -838,6 +839,7 @@ function progressWords(p, run) {
   if (p.phase === 'bremer') return `Bremer support: clade ${p.replicate} of ${p.of} (${cores})`;
   const best = isFinite(p.best) ? `best ${scoreWord(run)} ${fmtScore(run, p.best)}` : 'no tree yet';
   if (p.phase === 'collect') return `Collecting equally short trees: ${best}, ${plural(p.trees, 'tree')} so far, ${p.reps} replicates (${cores}, ${secs} s)`;
+  if (p.phase === 'mix') return `Combining trees to find more: ${best}, ${plural(p.trees, 'tree')} so far, ${p.reps} replicates (${cores}, ${secs} s)`;
   return `Searching: ${best}${p.reps ? `, found in ${p.hits} of ${p.reps} replicates so far` : ''} (${cores}, ${secs} s)`;
 }
 
@@ -1116,7 +1118,7 @@ function nextAnalysis(cmp) {
     onProgress: (p) => {
       if (cmp.current !== run || cmp.ended) return;
       setBar((k + p.fraction) / of);
-      const what = p.phase === 'collect' ? 'collecting equally short trees' : 'searching';
+      const what = p.phase === 'collect' ? 'collecting equally short trees' : p.phase === 'mix' ? 'combining trees to find more' : 'searching';
       const secs = ((Date.now() - cmp.started) / 1000).toFixed(0);
       $('progText').textContent = `${word} ${k + 1} of ${of}, ${an.label}: ${what}, ${isFinite(p.best) ? 'best ' + scoreWord(run) + ' ' + fmtScore(run, p.best) + ' so far' : 'no tree yet'} (${secs} s)`;
     },
@@ -1226,7 +1228,7 @@ function showResults() {
   else {
     stats.push(['Shortest trees found', run.trees.length + (capped ? '+' : ''), (capped ? 'The limit on trees to keep was reached. ' : '') + (settings.collapse ? 'Trees of the best score that differ once branches no character supports are collapsed (TNT’s rule 1); one fully resolved tree is kept for each. ' : 'Distinct fully resolved trees of the best score (most parsimonious trees, MPTs). ') + `${run.col.length} distinct after collapsing branches with no support.`]);
     if (settings.collapse && run.col.length !== run.trees.length) stats.push(['After collapsing', run.col.length, 'Distinct trees once branches that no character supports are collapsed (TNT’s rule 1).']);
-    if (run.hits != null) stats.push(['Found in replicates', `${run.hits} of ${run.reps}`, `The best score was reached independently in ${run.hits} of the ${run.reps} replicates used. At least ${settings.minReps} are always run; the search then goes on until the best score has been found ${settings.hits} times and new replicates stop finding new trees.` + (run.hits === 0 ? ' Here it was reached only by combining replicates (tree fusing).' : '')]);
+    if (run.hits != null) stats.push(['Found in replicates', `${run.hits} of ${run.reps}`, `The best score was reached independently in ${run.hits} of the ${run.reps} replicates used. At least ${settings.minReps} are always run, and more until ${settings.hits} have found the best score.` + (run.hits === 0 ? ' Here it was reached only by combining replicates (tree fusing).' : '')]);
   }
   stats.push(['Consistency index', run.ci.toFixed(3), 'CI: 1 means no homoplasy. Calculated over characters not scored with the inapplicable algorithm.']);
   stats.push(['Retention index', run.ri.toFixed(3), 'RI: how much of the possible similarity is retained as synapomorphy (0 to 1). Same characters as CI.']);
@@ -1241,7 +1243,7 @@ function showResults() {
   if (run.timedOut) notes.push(`<p class="note warn">The time limit was reached before the search had finished.${found} ${run.hits < settings.hits ? 'Shorter trees may exist, and there' : 'There'} may be more equally short trees, in which case the strict consensus shows clades it should not. A search cut short by the clock is not repeatable. Raise the time limit under More settings.</p>`);
   else if (run.stopped) notes.push('<p class="note warn">The search was stopped by hand. Shorter trees, or more equally short ones, may exist, so the strict consensus may show clades it should not.</p>');
   else if (!user && run.hits != null && run.hits < settings.hits) notes.push(`<p class="note warn">The best ${scoreWord(run)} was found in ${run.hits} of ${run.reps} replicates, fewer than the ${settings.hits} asked for, when the limit of ${settings.maxReps} replicates was reached. Shorter trees may exist; try Thorough.</p>`);
-  else if (!user && run.settled === false && !run.full) notes.push(`<p class="note warn">New equally short trees were still turning up when the limit of ${settings.maxReps} replicates was reached, so the strict consensus may show clades it should not. Try Thorough.</p>`);
+  else if (!user && run.settled === false && !run.full) notes.push(`<p class="note warn">New equally short trees were still turning up when the search ended, so the strict consensus may show clades it should not. Try Thorough.</p>`);
   if (capped) notes.push(`<p class="note warn">The limit of ${settings.maxTrees} trees to keep was reached. More equally short trees exist, so the strict consensus may show clades it should not. Raise “Trees to keep” under More settings.</p>`);
   if (data.orderedAsUnordered.length) notes.push(`<p class="note">${plural(data.orderedAsUnordered.length, 'ordered character')} with gaps (${data.orderedAsUnordered.slice(0, 8).map((c) => c + 1).join(', ')}${data.orderedAsUnordered.length > 8 ? ', …' : ''}) ${data.orderedAsUnordered.length === 1 ? 'is' : 'are'} analysed as unordered here: a gap read as an extra state has no place in the order of the other states.</p>`);
   if (run.bremer && run.bremer.lowest != null && run.bremer.lowest < run.bremer.best) notes.push('<p class="note warn">The Bremer searches found a tree better than the best tree of the main search, so negative Bremer values are shown. Run the search again with more effort.</p>');
@@ -1858,7 +1860,7 @@ function buildMethods() {
     parts.push(s.outgroupTaxa.length > 1 ? `Trees were rooted on the outgroup (${andList(s.outgroupTaxa)})${s.ingroupMono ? ', and the ingroup was constrained to be monophyletic' : ''}.` : `Trees were rooted on ${s.outgroup}.`);
     const nCon = s.nPos + s.nNeg;
     if (nCon) parts.push(`The search was subject to ${plural(nCon, 'topological constraint')}${s.nPos ? ` (${plural(s.nPos, 'group')} required to be monophyletic${s.nNeg ? `, ${s.nNeg} required not to be` : ''})` : ` (${plural(s.nNeg, 'group')} required not to be monophyletic)`}.`);
-    parts.push(`Heuristic searches consisted of independent replicates, each a random addition sequence followed by TBR branch swapping and ${s.ratchetIter} rounds alternating the parsimony ratchet (Nixon, 1999) and tree drifting (Goloboff, 1999). The results of the first ${s.minReps} replicates were combined by tree fusing (Goloboff, 1999), and TBR swapping was applied to all optimal trees to collect equally parsimonious topologies (up to ${s.maxTrees} trees). Replicates were added until the best ${d.iw ? 'fit' : 'length'} had been found independently at least ${s.hits} times and the most recent of these (at least ${s.quiet}, and at least a third of all) had yielded no new optimal tree (minimum ${s.minReps}, maximum ${s.maxReps} replicates; random seed ${s.seed}); ${run.hits != null ? `it was found in ${run.hits} of the ${run.reps} replicates used` : 'the search was stopped by hand'}.`);
+    parts.push(`Heuristic searches consisted of independent replicates, each a random addition sequence followed by TBR branch swapping and ${s.ratchetIter} rounds alternating the parsimony ratchet (Nixon, 1999) and tree drifting (Goloboff, 1999). The results of the first ${s.minReps} replicates were combined by tree fusing (Goloboff, 1999), and TBR swapping was applied to all optimal trees to collect equally parsimonious topologies (up to ${s.maxTrees} trees). Replicates were added until the best ${d.iw ? 'fit' : 'length'} had been found independently at least ${s.hits} times (minimum ${s.minReps}, maximum ${s.maxReps} replicates; random seed ${s.seed}); ${run.hits != null ? `it was found in ${run.hits} of the ${run.reps} replicates used` : 'the search was stopped by hand'}. To find further islands of optimal trees, trees from random replicates, optimal or not, were then combined by tree fusing and searched again with up to 10 rounds of ratchet and drifting${run.rounds ? ` (${run.rounds} times)` : ''}, until at least ${s.mix} consecutive attempts, and at least half of all attempts, had yielded no new optimal tree.`);
     parts.push(`The analysis recovered ${run.trees.length}${run.trees.length >= s.maxTrees ? ' or more' : ''} most parsimonious tree${run.trees.length === 1 ? '' : 's'}${s.collapse ? ' (trees identical once branches without support were collapsed, rule 1 of TNT, counted once)' : ''} ${d.iw ? `with a fit of ${fmtScore(run)} (${Number.isInteger(run.length) ? run.length : run.length.toFixed(2)} steps)` : `of length ${fmtScore(run)} steps`} (consistency index ${run.ci.toFixed(3)}, retention index ${run.ri.toFixed(3)}, calculated over characters without inapplicable-algorithm scoring)${run.col.length !== run.trees.length ? `; ${run.col.length} distinct tree${run.col.length === 1 ? ' remains' : 's remain'} when branches with a minimum length of zero are collapsed` : ''}.`);
     if (run.support) parts.push(`Clade support was assessed with ${run.support.replicates} ${run.support.method} replicates${run.support.method === 'jackknife' ? ' (character deletion probability e⁻¹ ≈ 0.37)' : ''}, each analysed with a random addition sequence followed by TBR branch swapping.`);
     if (run.bremer) parts.push(`Bremer support (Bremer, 1994) was estimated for each clade of the strict consensus by searching, under a converse constraint, for the best tree lacking that clade (${INTENSITY[s.intensity].bremer.reps} starting point${INTENSITY[s.intensity].bremer.reps === 1 ? '' : 's'} per clade, the first being the best neighbour of an optimal tree); values are upper bounds, as the searches are heuristic.`);
@@ -1918,7 +1920,7 @@ function buildComparison() {
   });
   const title = cmp.gapsOnly && runs.length === 3 ? 'The three analyses' : `The ${runs.length} analyses`;
   h.push(`<div class="cmp-section"><h3>${title}</h3><div class="tablewrap"><table class="plain"><thead><tr><th>${cmp.gapsOnly ? 'Gaps treated as' : 'Analysis'}</th><th class="num">${cmp.plan.some((a) => a.concavity) ? 'Length or fit' : 'Tree length'}</th><th class="num">MPTs</th><th class="num">Clades in strict consensus</th><th class="num" title="Replicates that found the best score, of those used">Found in</th><th class="num">Time</th><th>Notes</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
-    <p class="hint">Scores are not comparable between rows: each analysis counts differently. Each search ran at least ${s.minReps} replicates and went on until its best score had been found ${s.hits} times and new replicates stopped finding new trees, with ${s.timeLimit / 1000} s and up to ${s.maxTrees} trees per analysis.</p></div>`);
+    <p class="hint">Scores are not comparable between rows: each analysis counts differently. Each search ran at least ${s.minReps} replicates and went on until its best score had been found ${s.hits} times; the trees were then combined until ${s.mix} tries in a row brought no new tree, with ${s.timeLimit / 1000} s and up to ${s.maxTrees} trees per analysis.</p></div>`);
   const notes = [];
   if (runs.some((r) => r.timedOut || r.stopped || r.trees.length >= s.maxTrees)) notes.push(`<p class="note warn">At least one search hit a limit (see Notes). Some differences may then come from an incomplete search rather than from the ${cmp.gapsOnly ? 'gap treatment' : 'choice of analysis'}. For a paper, raise the time limit or the trees to keep under More settings, and check that a second seed gives the same answer.</p>`);
   const ina = runs.find((r) => r.treatment.mode === 'inapplicable');
@@ -2032,7 +2034,7 @@ function drawCompareTree() {
 function compareMethods(cmp) {
   const R = cmp.result, runs = cmp.done, s = cmp.settings;
   const cite = `OpenClade v${VERSION} (Khosa, 2026; https://doi.org/10.5281/zenodo.23634128)`;
-  const search = `Each analysis used independent replicates of random addition, TBR branch swapping and ${s.ratchetIter} rounds of the parsimony ratchet and tree drifting, with tree fusing, added until the best score had been found in ${s.hits} replicates and further replicates yielded no new optimal tree (minimum ${s.minReps}, maximum ${s.maxReps}), with a time limit of ${s.timeLimit / 1000} s and up to ${s.maxTrees} trees kept per analysis (random seed ${s.seed}), in ${cite}.`;
+  const search = `Each analysis used independent replicates of random addition, TBR branch swapping and ${s.ratchetIter} rounds of the parsimony ratchet and tree drifting, added until the best score had been found in ${s.hits} replicates (minimum ${s.minReps}, maximum ${s.maxReps}). Trees from random replicates were then combined by tree fusing and searched again until at least ${s.mix} consecutive attempts yielded no new optimal tree, with a time limit of ${s.timeLimit / 1000} s and up to ${s.maxTrees} trees kept per analysis (random seed ${s.seed}), in ${cite}.`;
   const tail = R.clades.length ? `Of the ${R.clades.length} clades present in at least one strict consensus tree, ${R.shared} ${R.shared === 1 ? 'was' : 'were'} recovered under ${allWords(runs.length)} ${cmp.gapsOnly ? 'treatments' : 'analyses'}` : 'None of the strict consensus trees resolved any clade.';
   if (cmp.gapsOnly) {
     const desc = { inapplicable: 'the inapplicable-character algorithm of Brazeau, Guillerme & Smith (2019)', missing: 'gaps as missing data', extra: 'gaps as an additional character state' };

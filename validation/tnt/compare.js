@@ -1,22 +1,21 @@
 // Compares TNT's results (out/<name>.tre, written by the scripts from make_runs.js)
-// with an OpenClade search of the same matrix, gaps as missing data, equal weights.
+// with the app's search of the same matrix (Standard effort), gaps as missing data, equal weights.
 //   DATASETS=path/to/TreeSearch/inst/datasets node compare.js [seconds per matrix, default 900, the app's default]
-// For each matrix: the length of TNT's trees as scored by OpenClade, OpenClade's own
-// best length, and whether the two strict consensus trees have the same clades.
-// TNT collapses branches with no support, so consensus trees are compared after
-// collapsing OpenClade's trees the same way.
-// Set TREES=dir to read the tree files from another folder (used by the self-test).
+// For each matrix: the length of TNT's trees as scored by OpenClade, OpenClade's own best
+// length, how many of each program's trees the other found, and whether the two strict
+// consensus trees have the same clades. TNT collapses branches with no support, so trees and
+// consensus trees are compared after collapsing OpenClade's trees the same way.
+// Settings: SEED (1), CORES (2), TREES=dir to read the tree files from another folder and
+// CSVOUT=file for the table (both used by the self-test), ONLY=name,name for some matrices.
 const fs = require('fs');
 const path = require('path');
-const P = require('../../src/parser.js');
-const E = require('../../src/engine.js');
+const E = require('../../src/engine.js'), K = require('../../src/kernel.js');
+const { search } = require('../../test/convergence.js');
 const D = process.env.DATASETS;
 const DIR = process.env.TREES || path.join(__dirname, 'out');
 const LIMIT = parseInt(process.argv[2] || '900', 10) * 1000;
-const cladeKeys = (nested, n) => { // clade keys of a tree that may have polytomies, rooted on tip 0
-  const t = E.rootOn(E.fromNested(n, nested), 0); // resolves polytomies arbitrarily
-  const all = new Set(E.clades(t));
-  // keep only clades that are in the tree as given: a clade made by the arbitrary resolution is not
+// clade keys of a tree as written, which may have polytomies; seen from tip 0
+function cladeKeys(nested, n) {
   const given = new Set();
   (function walk(x) {
     if (typeof x === 'number') return [x];
@@ -26,51 +25,46 @@ const cladeKeys = (nested, n) => { // clade keys of a tree that may have polytom
     if (set.length > 1 && set.length < n - 1) { const w = new Uint32Array(Math.ceil(n / 32)); for (const i of set) w[i >> 5] |= 1 << (i & 31); given.add(Array.from(w).join('.')); }
     return tips;
   })(nested);
-  return [...given].filter((k) => all.has(k));
-};
-const strict = (sets) => { const first = sets[0]; return first.filter((k) => sets.every((s) => s.includes(k))).sort(); };
-const rows = [];
-let same = 0, shorterOC = 0, shorterTNT = 0, done = 0;
-// SHARD=i/k runs every k-th matrix starting at i, to split the work across processes
-const [shI, shK] = (process.env.SHARD || '0/1').split('/').map(Number);
-// CSVOUT: where to write the table (the self-test uses a temporary file so it never touches the real one)
-const csv = process.env.CSVOUT || path.join(__dirname, process.env.SHARD ? `openclade_vs_tnt.shard${shI}.csv` : 'openclade_vs_tnt.csv');
-const mats = fs.readdirSync(D).filter((x) => x.endsWith('.nex')).sort().filter((_, i) => i % shK === shI);
-for (const f of mats) {
-  const name = f.replace('.nex', '');
-  // TNT's trees: from the random-addition run and, if present, the driven (xmult) run
-  const files = [name + '.tre', name + '.xmult.tre'].map((x) => path.join(DIR, x)).filter((x) => fs.existsSync(x));
-  if (!files.length) { console.log(name.padEnd(14), 'no TNT trees found (' + path.relative(process.cwd(), path.join(DIR, name + '.tre')) + ')'); continue; }
-  const mx = P.parseMatrix(fs.readFileSync(path.join(D, f), 'utf8'));
-  const n = mx.taxa.length, labels = mx.taxa.map((_, i) => 't' + (i + 1));
-  const data = E.encode(mx, 'missing');
-  const sc = new E.Scorer(data);
-  const sets = [];
-  for (const file of files) {
-    const parsed = E.parseTrees(fs.readFileSync(file, 'utf8'), labels);
-    if (!parsed.trees.length) { console.log(name.padEnd(14), 'could not read', path.basename(file) + ':', parsed.errors[0]); continue; }
-    const lens = parsed.trees.map((t) => sc.length(E.rootOn(E.fromNested(n, t.nested), 0)));
-    sets.push({ file: path.basename(file), trees: parsed.trees, lens, best: Math.min(...lens) });
-  }
-  if (!sets.length) continue;
-  const tntBest = Math.min(...sets.map((x) => x.best));
-  const lenOf = (suffix) => { const x = sets.find((y) => y.file === name + suffix); return x ? x.best : ''; };
-  // every TNT tree at TNT's best length, from either run
-  const tntTrees = []; for (const x of sets) x.trees.forEach((t, i) => { if (x.lens[i] === tntBest) tntTrees.push(t); });
-  const poly = tntTrees.some((t) => !t.binary);
-  const parsed = { trees: tntTrees };
-  const t0 = Date.now();
-  const res = E.analyse(data, { hits: 10, maxReps: 200, ratchetIter: 20, maxTrees: 5000, seed: 1, timeLimit: LIMIT, collapse: true }); // one tree per collapsed tree, as TNT keeps
-  const secs = ((Date.now() - t0) / 1000).toFixed(1);
-  const ocStrict = strict(E.collapseAll(data, res.trees).map((c) => c.keys));
-  // both sides are collapsed by the same rule (minimum length zero) before the strict consensus
-  const tntStrict = poly ? strict(parsed.trees.map((t) => cladeKeys(t.nested, n)))
-    : strict(E.collapseAll(data, parsed.trees.map((t) => E.rootOn(E.fromNested(n, t.nested), 0))).map((c) => c.keys));
-  const consSame = ocStrict.join('|') === tntStrict.join('|');
-  done++;
-  if (res.bestScore === tntBest) same++; else if (res.bestScore < tntBest) shorterOC++; else shorterTNT++;
-  rows.push([name, n, lenOf('.tre'), lenOf('.xmult.tre'), tntBest, res.bestScore, res.hits + ' of ' + res.reps, secs, parsed.trees.length, res.trees.length, tntStrict.length, ocStrict.length, consSame ? 'yes' : 'no', res.timedOut ? 'time limit' : '', poly ? 'TNT trees have polytomies (length is an upper bound)' : ''].join(','));
-  console.log(name.padEnd(14), 'TNT', String(tntBest).padStart(5), ' OpenClade', String(res.bestScore).padStart(5), res.bestScore === tntBest ? ' same length' : res.bestScore < tntBest ? ' OpenClade SHORTER' : ' TNT SHORTER', '| strict consensus', consSame ? 'identical' : `differs (${tntStrict.length} vs ${ocStrict.length} clades)`, res.timedOut ? '| time limit reached' : '');
+  return given;
 }
-fs.writeFileSync(csv, 'matrix,taxa,tnt_mult,tnt_xmult,tnt_best,openclade_best,openclade_found_in,openclade_seconds,tnt_trees,openclade_trees,tnt_strict_clades,openclade_strict_clades,strict_identical,note,note2\n' + rows.join('\n') + '\n');
-console.log(`\n${done} matrices compared: same best length on ${same}; OpenClade shorter on ${shorterOC}; TNT shorter on ${shorterTNT}`);
+const strict = (sets) => { let s = null; for (const x of sets) s = s ? s.filter((k) => x.has(k)) : [...x]; return s.sort(); };
+const csv = process.env.CSVOUT || path.join(__dirname, 'openclade_vs_tnt.csv');
+const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
+(async () => {
+  const rows = []; let same = 0, shorterOC = 0, shorterTNT = 0, consensus = 0, allFound = 0, done = 0;
+  for (const f of fs.readdirSync(D).filter((x) => x.endsWith('.nex')).sort()) {
+    const name = f.replace('.nex', '');
+    if (only && !only.includes(name)) continue;
+    // TNT's trees: from the random-addition run and, if present, the driven (xmult) run
+    const files = [name + '.tre', name + '.xmult.tre'].map((x) => path.join(DIR, x)).filter((x) => fs.existsSync(x));
+    if (!files.length) { console.log(name.padEnd(14), 'no TNT trees found (' + path.relative(process.cwd(), path.join(DIR, name + '.tre')) + ')'); continue; }
+    const r = await search(name, +(process.env.SEED || 1), 'missing', { timeLimit: LIMIT });
+    const data = r.data, n = data.ntax, labels = Array.from({ length: n }, (_, i) => 't' + (i + 1)), sc = new E.Scorer(data), sets = [];
+    for (const file of files) {
+      const parsed = E.parseTrees(fs.readFileSync(file, 'utf8'), labels);
+      if (!parsed.trees.length) { console.log(name.padEnd(14), 'could not read', path.basename(file) + ':', parsed.errors[0]); continue; }
+      const trees = parsed.trees.map((t) => { const full = E.rootOn(E.fromNested(n, t.nested), 0); return { nested: t.nested, full, len: sc.length(full) }; });
+      sets.push({ file: path.basename(file), trees, best: trees.reduce((a, t) => Math.min(a, t.len), Infinity) });
+    }
+    if (!sets.length) continue;
+    const tntBest = Math.min(...sets.map((x) => x.best)), lenOf = (suffix) => { const x = sets.find((y) => y.file === name + suffix); return x ? x.best : ''; };
+    // every distinct collapsed tree at TNT's best length, from either run. Polytomies were resolved
+    // arbitrarily to score a tree, so only clades that are in the tree as written are kept.
+    const tnt = new Map();
+    for (const x of sets) for (const t of x.trees) if (t.len === tntBest) {
+      const given = cladeKeys(t.nested, n), keys = E.collapseAll(data, [t.full])[0].keys.filter((k) => given.has(k)).sort();
+      tnt.set(keys.join('|'), new Set(keys));
+    }
+    const oc = new Map(K.collapseAll(data, r.trees).map((c) => [c.keys.slice().sort().join('|'), new Set(c.keys)]));
+    const both = [...tnt.keys()].filter((k) => oc.has(k)).length;
+    const a = strict(oc.values()), b = strict(tnt.values()), consSame = a.join('|') === b.join('|'), x = r.x;
+    done++; if (consSame) consensus++; if (both === tnt.size) allFound++;
+    if (x.best === tntBest) same++; else if (x.best < tntBest) shorterOC++; else shorterTNT++;
+    rows.push([name, n, lenOf('.tre'), lenOf('.xmult.tre'), tntBest, x.best, x.hits + ' of ' + x.reps, (x.elapsed / 1000).toFixed(1), tnt.size, oc.size, both, b.length, a.length, consSame ? 'yes' : 'no', x.timedOut ? 'time limit' : x.full ? 'tree limit' : x.settled ? '' : 'not settled'].join(','));
+    console.log(name.padEnd(14), 'TNT', String(tntBest).padStart(5), ' OpenClade', String(x.best).padStart(5), x.best === tntBest ? ' same length' : x.best < tntBest ? ' OpenClade SHORTER' : ' TNT SHORTER',
+      `| trees: TNT ${tnt.size}, OpenClade ${oc.size}, both ${both} | strict consensus`, consSame ? `identical (${a.length} clades)` : `differs (${b.length} vs ${a.length} clades)`, `| ${(x.elapsed / 1000).toFixed(1)} s`, x.timedOut ? '| time limit reached' : x.full ? '| tree limit reached' : '');
+  }
+  fs.writeFileSync(csv, 'matrix,taxa,tnt_mult,tnt_xmult,tnt_best,openclade_best,openclade_found_in,openclade_seconds,tnt_trees,openclade_trees,trees_in_both,tnt_strict_clades,openclade_strict_clades,strict_identical,note\n' + rows.join('\n') + '\n');
+  console.log(`\n${done} matrices compared: same best length on ${same}; OpenClade shorter on ${shorterOC}; TNT shorter on ${shorterTNT}; strict consensus identical on ${consensus}; all of TNT's trees found on ${allFound}`);
+  process.exit(0);
+})();

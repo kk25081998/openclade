@@ -226,7 +226,7 @@ pre code { background: none; padding: 0; }
       <h3 id="before-publishing"><a class="self" href="#before-publishing">Before you publish</a></h3>
       <ul>
         <li>Run a <span class="ui">Thorough</span> search, and raise the time limit if the result says the limit was reached.</li>
-        <li>Check <span class="ui">Found in replicates</span>: the best length should have been found in every replicate asked for (10 for Thorough). Then run again with a different random seed; both runs should find the same length.</li>
+        <li>Check <span class="ui">Found in replicates</span>: the best length should have been found in at least the number of replicates asked for (30 for Thorough). Then run again with a different random seed; both runs should find the same length.</li>
         <li>Check that ordered, weighted and excluded characters are set as in your study (<a href="#characters-settings">Character settings</a>).</li>
         <li>Raise <span class="ui">Trees to keep</span> until the number of shortest trees found is below the limit, so the strict consensus includes every tree.</li>
         <li>Use 1000 bootstrap or jackknife replicates.</li>
@@ -407,17 +407,21 @@ pre code { background: none; padding: 0; }
         <li>rearranges branches, first by SPR and then by TBR, for as long as that makes the tree shorter;</li>
         <li>tries to escape that local optimum several times, alternating the parsimony ratchet (Nixon 1999: give a random quarter of the characters double weight, search, restore the weights, search again) and tree drifting (Goloboff 1999: accept a few slightly worse rearrangements, then search again).</li>
       </ol>
-      <p>Replicates are added until the best length has been found in a set number of them, on the reasoning that a length reached again and again from different starting points is probably the shortest. Then the best trees of the replicates are combined by tree fusing (Goloboff 1999), and every equally short tree that TBR can reach from them is collected.</p>
+      <p>The search has two stages, and each has its own test for when to stop.</p>
+      <ol>
+        <li><strong>Find the shortest length.</strong> Replicates are added until the best length has been found in a set number of them, on the reasoning that a length reached again and again from different starting points is probably the shortest.</li>
+        <li><strong>Find all the trees of that length.</strong> Every equally short tree that TBR can reach from the best trees is collected. But equally short trees often lie in separate groups (<em>islands</em>), and some groups are reached by only one replicate in a hundred. If one is missed, the strict consensus shows clades it should not. So the search takes trees from random replicates, including those that just missed the best length, combines parts of them (tree fusing, Goloboff 1999), and searches briefly from the result. It repeats this until a long run of attempts, and at least half of all attempts, has brought no new tree.</li>
+      </ol>
       <h3 id="effort"><a class="self" href="#effort">Search effort</a></h3>
       <div class="tablewrap"><table>
-        <thead><tr><th>Setting</th><th class="n">Stops when the best length has been found in</th><th class="n">Replicates run</th><th class="n">Ratchet and drift rounds each</th><th>Use for</th></tr></thead>
+        <thead><tr><th>Setting</th><th class="n">Stops when the best length has been found in</th><th class="n">Replicates run</th><th class="n">Ratchet and drift rounds each</th><th class="n">Attempts in a row without a new tree</th><th>Use for</th></tr></thead>
         <tbody>
-          <tr><td>Quick</td><td class="n">2 replicates</td><td class="n">2 to 10</td><td class="n">4</td><td>A first look, or checking that a matrix loads correctly</td></tr>
-          <tr><td>Standard</td><td class="n">5 replicates</td><td class="n">10 to 50</td><td class="n">10</td><td>Most matrices</td></tr>
-          <tr><td>Thorough</td><td class="n">10 replicates</td><td class="n">20 to 200</td><td class="n">20</td><td>Final analyses</td></tr>
+          <tr><td>Quick</td><td class="n">3 replicates</td><td class="n">20 to 200</td><td class="n">10</td><td class="n">50</td><td>A first look, or checking that a matrix loads correctly</td></tr>
+          <tr><td>Standard</td><td class="n">10 replicates</td><td class="n">100 to 5,000</td><td class="n">20</td><td class="n">300</td><td>Most matrices</td></tr>
+          <tr><td>Thorough</td><td class="n">30 replicates</td><td class="n">500 to 20,000</td><td class="n">30</td><td class="n">2,000</td><td>Final analyses</td></tr>
         </tbody>
       </table></div>
-      <p>The minimum is there because a few replicates in a row can all stop at the same local optimum. On one test matrix (Aguado 2009), five replicates in succession found trees one step longer than the best known.</p>
+      <p>The minimum is there because a few replicates in a row can all stop at the same local optimum. On one test matrix (Aguado 2009), OpenClade 0.2 stopped after 12 replicates, 5 of which had found the same length, with two different seeds. Both were one step too long.</p>
       <h3 id="constraints"><a class="self" href="#constraints">Constraints</a></h3>
       <p>Under <span class="ui">More settings</span>, a constraint limits the search to trees with, or without, a group. Write one group per line, with taxon names separated by commas:</p>
       <pre><code>Taxon A, Taxon B, Taxon C
@@ -425,8 +429,8 @@ not: Taxon D, Taxon E</code></pre>
       <p>The first line keeps only trees in which A, B and C form a clade. The second keeps only trees in which D and E do not form a clade on their own. Comparing the length of the best constrained tree with the unconstrained length tells you how many extra steps a hypothesis costs. Groups that must form clades have to be compatible with each other: nested or separate, not overlapping.</p>
       <h3 id="more-settings"><a class="self" href="#more-settings">More settings</a></h3>
       <dl class="terms">
-        <dt>Trees to keep (default 100, up to 5000)</dt>
-        <dd>The search stops collecting equally short trees at this number. The consensus trees summarise only the trees kept, so if the result says "100+", more trees exist and the strict consensus may look better resolved than it really is. Raise the limit for a final analysis.</dd>
+        <dt>Trees to keep (default 25,000, up to 100,000)</dt>
+        <dd>The search stops collecting equally short trees at this number. The consensus trees summarise only the trees kept, so if the result shows a "+" after the number, more trees exist and the strict consensus may look better resolved than it really is. Raise the limit for a final analysis.</dd>
         <dt>Time limit (default 900 seconds)</dt>
         <dd>A safety stop: most searches finish well before it, because the search stops once it has converged. If it is reached before the search has finished, the best trees so far are reported with a warning. Branch support then gets the same amount of time again.</dd>
         <dt>Random seed</dt>
@@ -437,7 +441,7 @@ not: Taxon D, Taxon E</code></pre>
         <dd>A branch has no support when every character can be reconstructed without a change on it (its minimum length is zero; TNT's collapsing rule 1). On by default. With this ticked, the search keeps one tree for each collapsed tree, as TNT does, so the limit on trees to keep is not filled with resolutions of the same tree; the trees and consensus trees shown are the collapsed ones, and the tree count is the number of distinct collapsed trees. Untick it to count and list fully resolved trees, as OpenClade 0.2.0 did.</dd>
       </dl>
       <h3 id="converged"><a class="self" href="#converged">Did the search find the shortest trees?</a></h3>
-      <p>No heuristic search can guarantee it. <span class="ui">Found in replicates</span> shows the evidence: "5 of 12" means the best length was reached independently in 5 of the 12 replicates used. Good signs are that the number asked for was reached, that the time limit was not, and that a second seed finds the same length. If the result says the best length was found in fewer replicates than asked, or only by fusing trees from different replicates, use Thorough or a longer time limit.</p>
+      <p>No heuristic search can guarantee it. <span class="ui">Found in replicates</span> shows the evidence: "19 of 100" means the best length was reached independently in 19 of the 100 replicates used. Good signs are that the number asked for was reached, that the time limit was not, and that a second seed finds the same length and the same strict consensus. If the result says the best length was found in fewer replicates than asked, or only by combining trees from different replicates, or that new trees were still turning up when it ended, use Thorough or a longer time limit.</p>
       <p>On 31 published matrices of 20 to 88 taxa, a Standard search found the same best length from two seeds on all 31. On one core, 21 finished within 30 seconds and 28 within three minutes; the largest matrices with many gaps reached a 10-minute limit, and on four the best length was found in fewer replicates than asked. OpenClade is slower than TNT, so for very large matrices it is worth checking the result there. The <a href="https://github.com/kk25081998/openclade/blob/main/VALIDATION.md">validation report</a> has the table.</p>
     </section>
 
@@ -451,7 +455,7 @@ not: Taxon D, Taxon E</code></pre>
         <dt>Bremer support, or decay index (Bremer 1994)</dt>
         <dd>How much worse the best tree <em>without</em> a clade is than the best tree overall: in steps under equal weights, in fit under implied weights. For each clade of the strict consensus OpenClade searches for the best tree that lacks it, starting from the best such tree among all TBR rearrangements of a shortest tree. These searches are heuristic, so a value is an upper bound: the true support cannot be higher, but it could be lower.</dd>
       </dl>
-      <p>Resampling values are drawn above a branch: the percentage of replicates in which that clade was found; "&lt;5" means fewer than 5%. Each replicate runs a fast search (one random addition tree improved by SPR), so values can be a little lower than with a full search in every replicate. Use 100 replicates to explore and 1000 for a paper. Characters are resampled whole: an ordered character stays one character.</p>
+      <p>Resampling values are drawn above a branch: the percentage of replicates in which that clade was found; "&lt;5" means fewer than 5%. Each replicate runs a fast search (one random addition tree improved by TBR), so values can be a little lower than with a full search in every replicate. Use 100 replicates to explore and 1000 for a paper. Characters are resampled whole: an ordered character stays one character.</p>
       <p>Bremer values are drawn below a branch. A "?" after a value means the time limit ended the Bremer searches before that clade had its own; "c" marks a clade you enforced with a constraint. Bremer support takes one more search per clade, so it adds time on large matrices.</p>
     </section>
 

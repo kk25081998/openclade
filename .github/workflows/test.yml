@@ -22,12 +22,14 @@ jobs:
           NTREES: "8"
         run: |
           node test/score_vs_sankoff.js
+          node test/kernel.js
           node test/char_model.js
           node test/screen_bound.js
       - name: Search, constraints and Bremer support against exhaustive enumeration
         env:
           DATASETS: datasets/TreeSearch/inst/datasets
         run: |
+          node test/search_exact.js
           node test/constraints.js
           node test/features.js
           node test/sectorial.js
