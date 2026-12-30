@@ -70,7 +70,7 @@ Run with `npm test`, `npm run test:data` (needs `DATASETS` pointing at the 31 pu
 | Fixes from the independent review | One check per defect found, against hand-worked answers or all trees | 25/25 |
 | One tree per collapsed tree | 124 subsets of 8 taxa, all 10,395 trees enumerated: every collapsed shortest tree found, same strict consensus | 497/497 |
 
-The comparison with TNT (`validation/tnt`) is run by hand, because TNT cannot be redistributed. See `VALIDATION.md` for the full benchmark, what was tried for speed, and where OpenClade differs from TreeSearch on purpose.
+The comparison with TNT (`validation/tnt`) is run by hand, because TNT cannot be redistributed. See `VALIDATION.md` for the full benchmark, what was tried for speed, and where OpenClade differs from TreeSearch on purpose. The data and scripts of the paper that compares gap treatments on 35 published matrices are in `paper/`.
 
 ## Known limitations
 

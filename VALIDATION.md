@@ -2,7 +2,7 @@
 
 All tests use the 31 published morphological matrices distributed with the TreeSearch R package (`inst/datasets`; the benchmark set of Brazeau, Guillerme & Smith 2019), plus synthetic cases. Commands are in `package.json`. Figures are from version 0.3.0, run on 21 and 22 December 2026, except the comparison with TreeSearch and the tests marked *0.2.0*, which were run on 14 November 2026. Those concern the JavaScript engine's scoring, which has not changed since.
 
-**Version 1.0.0:** every automatic test below, the slow ones included, was run again on 30 December 2026, and all passed. The searches have not changed since 0.4.0.
+**Version 1.0.0:** every automatic test below, the slow ones included, was run again on 30 December 2026, and all passed. The full-size benchmark was repeated for one seed: on all 31 matrices the best length, the number of trees, the replicates used and the strict consensus were exactly those of 22 December. The searches have not changed since 0.4.0. The comparison with TreeSearch's own scores was not repeated, because the scoring code is the same.
 
 Version 0.3.0 searches with a new WebAssembly kernel. The JavaScript engine (`src/engine.js`) is kept as the reference: it is the one checked against TreeSearch and against independent scoring code, and the kernel is checked against it.
 
@@ -78,7 +78,7 @@ The smallest case we found has six taxa and one dependent character, and can be 
 
 ### Comparison with TNT
 
-Run on 21 and 22 December 2026 with TNT 1.6 (64-bit Linux), on all 31 matrices with gaps read as missing data, equal weights and every character unordered (TNT's default reading, so a tree has the same length in both programs). Method and scripts: `validation/tnt/README.md`; results: `validation/tnt/openclade_vs_tnt.csv`.
+Run on 21 and 22 December 2026 with TNT 1.6 (64-bit Linux) and OpenClade 0.3.0, and repeated on 30 December 2026 with 1.0.0: every length, number of trees and consensus tree was the same as before. On all 31 matrices with gaps read as missing data, equal weights and every character unordered (TNT's default reading, so a tree has the same length in both programs). Method and scripts: `validation/tnt/README.md`; results: `validation/tnt/openclade_vs_tnt.csv`.
 
 - **TNT:** for each matrix, 1000 random addition sequences with TBR, and separately TNT's driven search (sectorial search, ratchet, drifting and fusing until the best length is hit 10 times), each followed by TBR on all trees held to collect the equally short ones. The trees of both runs are pooled.
 - **OpenClade:** the app's Standard search, one seed, on 2 cores.
@@ -88,7 +88,7 @@ Run on 21 and 22 December 2026 with TNT 1.6 (64-bit Linux), on all 31 matrices w
 | Same best length as TNT | 31 of 31 | 31 of 31 | **31 of 31** |
 | Strict consensus identical to TNT's, clade for clade | 24 of 31 | 25 of 31 | **31 of 31** |
 | Every one of TNT's trees found | not compared | not compared | **29 of 31** |
-| OpenClade search time, median and longest | – | 43 s and 530 s (one core) | 6 s and 45 s (two cores) |
+| OpenClade search time, median and longest | – | 43 s and 530 s (one core) | 6 s and 45 s (two cores; 5 s and 61 s with 1.0.0) |
 
 On four matrices the two sets of trees are not the same, without effect on the strict consensus:
 

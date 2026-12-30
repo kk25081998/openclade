@@ -9,6 +9,7 @@ The first full release. The searches and their results are the same as in 0.4.0 
 - **The suggested groups of dependent characters are also shown by name**, so that they can be checked, and pairs that explain less than half of the gaps are marked. The page says more clearly that the list is a guess.
 - The guide said that several states can mean "absent" in one group. Only one can.
 - **Checks of the published algorithm for hierarchical characters** are in `validation/hierarchical/algorithm1`, with an example of eight taxa that can be followed by hand. The algorithm of Hopkins & St John (2021) can end slightly above the least cost on rare trees; OpenClade's score is the least cost.
+- The data and scripts of the paper that compares gap treatments on 35 published matrices are in `paper/`.
 - `CITATION.cff` and the README also give the reference for Hopkins & St John (2021), whose method the hierarchical treatment uses.
 
 ## 0.5.0 (2026-12-22)
