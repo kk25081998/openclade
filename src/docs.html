@@ -387,7 +387,7 @@ pre code { background: none; padding: 0; overflow-wrap: normal; }
       <p>Below the box, the same list is written with the names of the characters, if the file has them. A pair is marked as doubtful if it explains less than half of the gaps, but a pair without a mark can be wrong too. Each line in the box is one group:</p>
       <p><code>12=0: 13-16</code> means that characters 13 to 16 do not apply in taxa where character 12 has state 0. Only one state can mean "absent"; if two do, give them the same state in the matrix first. A dependent character can control others in turn; give it a line of its own.</p>
       <h4>How OpenClade scores it</h4>
-      <p>OpenClade finds the lowest cost over every way of assigning the structure and its details to the ancestors. The code in TreeSearch first gives the ancestors their dependent states by ordinary parsimony, and then chooses where the structure was present. That is nearly always enough, but it can give a slightly higher cost. Some details that the papers leave open:</p>
+      <p>OpenClade finds the lowest cost over every way of assigning the structure and its details to the ancestors. The code in TreeSearch first gives the ancestors their dependent states by ordinary parsimony, and then chooses where the structure was present. That is nearly always enough, but it can give a slightly higher cost. So can the algorithm printed in the paper, on rare trees, because it keeps only the cheapest set of details for each ancestor. OpenClade keeps every set that could still turn out best. The score itself is the one Hopkins &amp; St John defined. Some details that the papers leave open:</p>
       <ul>
         <li>If the controlling character is unknown (<code>?</code>) but a dependent character is scored, the structure is taken to be present.</li>
         <li>If the controlling character has several states that are not "absent", such as "tail short" and "tail long", they count as one more dependent character.</li>
@@ -633,7 +633,7 @@ not: Taxon D, Taxon E</code></pre>
         <li>Felsenstein, J. (1985). Confidence limits on phylogenies: an approach using the bootstrap. <i>Evolution</i> 39: 783–791.</li>
         <li>Goloboff, P. A. (1993). Estimating character weights during tree search. <i>Cladistics</i> 9: 83–91.</li>
         <li>Goloboff, P. A. (1999). Analyzing large data sets in reasonable times: solutions for composite optima. <i>Cladistics</i> 15: 415–428.</li>
-        <li>Hopkins, M. J. &amp; St John, K. (2021). Incorporating hierarchical characters into phylogenetic analysis. <i>Systematic Biology</i> 70: 1163–1180.</li>
+        <li>Hopkins, M. J. &amp; St John, K. (2021). Incorporating hierarchical characters into phylogenetic analysis. <i>Systematic Biology</i> 70: 1163–1180. https://doi.org/10.1093/sysbio/syab005</li>
         <li>Lewis, P. O. (2001). A likelihood approach to estimating phylogeny from discrete morphological character data. <i>Systematic Biology</i> 50: 913–925.</li>
         <li>Maddison, W. P. (1993). Missing data versus missing characters in phylogenetic analysis. <i>Systematic Biology</i> 42: 576–581.</li>
         <li>Nixon, K. C. (1999). The parsimony ratchet, a new method for rapid parsimony analysis. <i>Cladistics</i> 15: 407–414.</li>

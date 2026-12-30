@@ -1,16 +1,16 @@
 cff-version: 1.2.0
-message: "If you use OpenClade, please cite it as below, and cite Brazeau, Guillerme & Smith (2019) for the inapplicable-character algorithm."
+message: "If you use OpenClade, please cite it as below, and cite Brazeau, Guillerme & Smith (2019) for the inapplicable-character algorithm, or Hopkins & St John (2021) for hierarchical characters."
 title: "OpenClade: parsimony analysis of morphological character matrices in the browser"
 authors:
   - family-names: Khosa
     given-names: Kartik
-version: 0.5.0
+version: 1.0.0
 doi: 10.5281/zenodo.23634128
 identifiers:
   - type: doi
     value: 10.5281/zenodo.23634128
     description: Zenodo archive
-date-released: 2026-12-22
+date-released: 2026-12-30
 license: GPL-3.0-or-later
 repository-code: "https://github.com/kk25081998/openclade"
 url: "https://kartikkhosa.com/openclade/"
@@ -37,3 +37,16 @@ references:
     end: 631
     year: 2019
     doi: "10.1093/sysbio/syy083"
+  - type: article
+    authors:
+      - family-names: Hopkins
+        given-names: Melanie J.
+      - family-names: "St. John"
+        given-names: Katherine
+    title: "Incorporating hierarchical characters into phylogenetic analysis"
+    journal: "Systematic Biology"
+    volume: 70
+    start: 1163
+    end: 1180
+    year: 2021
+    doi: "10.1093/sysbio/syab005"

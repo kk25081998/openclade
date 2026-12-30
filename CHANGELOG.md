@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-12-30)
+
+The first full release. The searches and their results are the same as in 0.4.0 and 0.5.0, and every test was run again.
 
 - **Character names are read correctly from more files.** A list with one unquoted name per line (as in Wills 2012) gave one name per word, and one missing quotation mark (as in Agnarsson 2004) mixed up the names of all characters. If the names still do not fit the number of characters, characters are shown by number, with a message. The matrix itself was always read correctly, so no tree or length changes.
 - **State names may contain commas.** Before, a comma inside a quoted name split it in two and shifted the names of the states after it.
 - **The suggested groups of dependent characters are also shown by name**, so that they can be checked, and pairs that explain less than half of the gaps are marked. The page says more clearly that the list is a guess.
 - The guide said that several states can mean "absent" in one group. Only one can.
+- **Checks of the published algorithm for hierarchical characters** are in `validation/hierarchical/algorithm1`, with an example of eight taxa that can be followed by hand. The algorithm of Hopkins & St John (2021) can end slightly above the least cost on rare trees; OpenClade's score is the least cost.
+- `CITATION.cff` and the README also give the reference for Hopkins & St John (2021), whose method the hierarchical treatment uses.
 
 ## 0.5.0 (2026-12-22)
 

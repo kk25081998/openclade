@@ -8,7 +8,7 @@
 
 Parsimony analysis of morphological character matrices in the web browser. Load a NEXUS or TNT file (MorphoBank exports work as they are), run a tree search, and get most parsimonious trees, consensus trees, bootstrap, jackknife and Bremer support, per-character statistics, character-state mapping, synapomorphy lists, and a methods paragraph, all in one page. Nothing is uploaded: the analysis runs locally in a Web Worker, so unpublished data stay on the user's computer.
 
-**Status: v0.5.0, released 22 December 2026.** The scoring and search are validated (see below).
+**Status: v1.0.0, released 30 December 2026.** The scoring and search are validated (see below).
 
 ## Why
 
@@ -50,7 +50,7 @@ Run with `npm test`, `npm run test:data` (needs `DATASETS` pointing at the 31 pu
 
 | Test | What it checks | Result |
 |---|---|---|
-| Search kernel | WebAssembly kernel vs the JavaScript engine on all 31 matrices: scores, search stages, neighbourhoods | 6,696 scores and 2,232 stages identical |
+| Search kernel | WebAssembly kernel vs the JavaScript engine on all 31 matrices: scores, search stages, neighbourhoods | 7,254 scores and 2,697 stages identical |
 | The app's search vs all possible trees | 8-taxon subsets of all 31 matrices, all 10,395 trees enumerated; every option of the app | 2,692/2,692 |
 | Hierarchical characters | Scores of 6,000 small trees against all assignments of the structure to the ancestors; the kernel against the JavaScript engine on all 31 matrices; the worked example of Hopkins & St John (2021) | 19,504/19,504 and 3,339/3,339 |
 | Hand-worked inapplicable cases | 41 single-character cases with expected lengths from the MorphyLib test suite, on two rootings | 41/41 correct |
@@ -66,7 +66,7 @@ Run with `npm test`, `npm run test:data` (needs `DATASETS` pointing at the 31 pu
 | Comparison with TNT 1.6 | The same 31 matrices, gaps as missing data | same best length and same strict consensus on 31/31 |
 | TBR move generator | Engine neighbourhood vs brute-force TBR on 42 random trees | 42/42 identical |
 | Published result | Vinther et al. (2008) machaeridian matrix | length 79, matching the TreeSearch documentation |
-| Page tests | End-to-end tests of the built page in jsdom | 68/68 and 78/78 |
+| Page tests | End-to-end tests of the built page in jsdom: the app, its newer features, links and hierarchical characters, layout; and of the user guide | 68/68, 78/78, 41/41, 41/41 and 16/16 |
 | Fixes from the independent review | One check per defect found, against hand-worked answers or all trees | 25/25 |
 | One tree per collapsed tree | 124 subsets of 8 taxa, all 10,395 trees enumerated: every collapsed shortest tree found, same strict consensus | 497/497 |
 
@@ -87,23 +87,27 @@ The comparison with TNT (`validation/tnt`) is run by hand, because TNT cannot be
 
 Please cite OpenClade, and cite Brazeau, Guillerme & Smith (2019) for the inapplicable-character algorithm:
 
-> Khosa, K. (2026). *OpenClade: parsimony analysis of morphological character matrices in the browser* (v0.5.0). Zenodo. https://doi.org/10.5281/zenodo.23634128
+> Khosa, K. (2026). *OpenClade: parsimony analysis of morphological character matrices in the browser* (v1.0.0). Zenodo. https://doi.org/10.5281/zenodo.23634128
 
 > Brazeau, M. D., Guillerme, T. & Smith, M. R. (2019). An algorithm for morphological phylogenetic analysis with inapplicable data. *Systematic Biology* 68: 619–631. https://doi.org/10.1093/sysbio/syy083
 
 If you use the hierarchical treatment, cite Hopkins & St John (2021) instead:
 
-> Hopkins, M. J. & St John, K. (2021). Incorporating hierarchical characters into phylogenetic analysis. *Systematic Biology* 70: 1163–1180.
+> Hopkins, M. J. & St John, K. (2021). Incorporating hierarchical characters into phylogenetic analysis. *Systematic Biology* 70: 1163–1180. https://doi.org/10.1093/sysbio/syab005
 
 The same metadata is in `CITATION.cff` (GitHub's "Cite this repository" button).
 
 ## AI usage disclosure
 
-OpenClade was developed with substantial assistance from Claude (Anthropic; Opus 5.5 in October 2026, Fable 5.2, Sonnet 5.5 and Opus 5.5 for version 0.2 in November 2026; Opus 5.6 for version 0.3 in December 2026), which wrote much of the code, test suite and documentation under the author's direction. Scoring correctness is established by the independent tests described in `VALIDATION.md`, not by the tool that wrote the code.
+OpenClade was developed with substantial assistance from Claude (Anthropic; Opus 5.5 in October 2026, Fable 5.2, Sonnet 5.5 and Opus 5.5 for version 0.2 in November 2026; Opus 5.6 for versions 0.3 to 1.0 in December 2026), which wrote much of the code, test suite and documentation under the author's direction. Scoring correctness is established by the independent tests described in `VALIDATION.md`, not by the tool that wrote the code.
 
 ## Credits
 
-Inapplicable-character algorithm: Brazeau, M. D., Guillerme, T. & Smith, M. R. (2019) An algorithm for morphological phylogenetic analysis with inapplicable data. *Systematic Biology* 68: 619–631. The scoring code ports the logic of MorphyLib (M. D. Brazeau) as distributed in TreeSearch (M. R. Smith); both GPL-3. Example matrices are published datasets distributed with TreeSearch; cite the original authors when using them.
+Inapplicable-character algorithm: Brazeau, M. D., Guillerme, T. & Smith, M. R. (2019) An algorithm for morphological phylogenetic analysis with inapplicable data. *Systematic Biology* 68: 619–631. The scoring code ports the logic of MorphyLib (M. D. Brazeau) as distributed in TreeSearch (M. R. Smith); both GPL-3.
+
+Hierarchical characters: the score and the idea of scoring a structure together with its details are those of Hopkins, M. J. & St John, K. (2021) Incorporating hierarchical characters into phylogenetic analysis. *Systematic Biology* 70: 1163–1180. Their published algorithm and R code (<https://github.com/stjohn/hsj>) were the starting point for the exact calculation here.
+
+Example matrices are published datasets distributed with TreeSearch; cite the original authors when using them.
 
 ## License
 
