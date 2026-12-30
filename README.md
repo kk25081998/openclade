@@ -105,7 +105,7 @@ OpenClade was developed with substantial assistance from Claude (Anthropic; Opus
 
 Inapplicable-character algorithm: Brazeau, M. D., Guillerme, T. & Smith, M. R. (2019) An algorithm for morphological phylogenetic analysis with inapplicable data. *Systematic Biology* 68: 619–631. The scoring code ports the logic of MorphyLib (M. D. Brazeau) as distributed in TreeSearch (M. R. Smith); both GPL-3.
 
-Hierarchical characters: the score and the idea of scoring a structure together with its details are those of Hopkins, M. J. & St John, K. (2021) Incorporating hierarchical characters into phylogenetic analysis. *Systematic Biology* 70: 1163–1180. Their published algorithm and R code (<https://github.com/stjohn/hsj>) were the starting point for the exact calculation here.
+Hierarchical characters: the score and the idea of scoring a structure together with its details are those of Hopkins, M. J. & St John, K. (2021) Incorporating hierarchical characters into phylogenetic analysis. *Systematic Biology* 70: 1163–1180. The exact calculation here builds on the algorithm in that paper. OpenClade contains none of their R code (<https://github.com/stjohn/hsj>), which was used only to check results.
 
 Example matrices are published datasets distributed with TreeSearch; cite the original authors when using them.
 
